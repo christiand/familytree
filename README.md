@@ -10,7 +10,7 @@ The **public demo** at `/demo` contains 24 fictional people. The **private tree*
 
 Give your agent access to the repository, cloud account and DNS provider. Replace the placeholders in this prompt.
 
-> Clone https://github.com/christiand/our-family. Use the deploy-our-family skill in .agents/skills/deploy-our-family/SKILL.md to install it on [provider] in [region] at [hostname]. My monthly budget is [amount]. Show me the cost before creating paid resources. Verify HTTPS, the fictional demo, private access controls and persistence. Give me the site URL and the command to retrieve my first-owner link privately. I will register my own passkey.
+> Clone https://github.com/christiand/familytree. Use the deploy-our-family skill in .agents/skills/deploy-our-family/SKILL.md to install it on [provider] in [region] at [hostname]. My monthly budget is [amount]. Show me the cost before creating paid resources. Verify HTTPS, the fictional demo, private access controls and persistence. Give me the site URL and the command to retrieve my first-owner link privately. I will register my own passkey.
 
 Agents that discover repository skills can use `$deploy-our-family` from the checkout. Other agents can [read the same instructions](.agents/skills/deploy-our-family/SKILL.md). The portable deployment uses one Linux server, Docker Compose, Caddy and a persistent volume. It works with providers offering those facilities. A static site host alone cannot run the API.
 
@@ -19,8 +19,8 @@ Agents that discover repository skills can use `$deploy-our-family` from the che
 Install Docker with Compose v2. Run these commands in a terminal.
 
 ```sh
-git clone https://github.com/christiand/our-family.git
-cd our-family
+git clone https://github.com/christiand/familytree.git
+cd familytree
 docker compose up -d --build --wait
 ```
 
