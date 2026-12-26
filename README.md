@@ -54,7 +54,7 @@ Open it on your own device and save your passkey. After enrollment, sign in from
 
 1. Choose **Add first person** or go to **Administration → Import records**. See [the JSON and GEDCOM guide](IMPORT.md). Keep all real records outside this repository. The demo is bundled into the public JavaScript, so never put real people in `demo.json`.
 2. In **Administration → Invitations**, issue one token per relative. Copy each token once and send it privately. Tree contributions go to the administrator for review.
-3. In **Gallery**, upload JPEG, PNG or WebP files, up to 50 MB each and 50 files per selection. Face detection runs on the viewer's device. People choose identities and can adjust or add boxes. Select **Use as portrait** to show that crop in the tree. Every invited member can edit tags, see photo history and download originals, which may include GPS data. Photo changes appear immediately.
+3. In **Gallery**, upload JPEG, PNG or WebP files, up to 50 MB each and 50 files per selection. Face detection runs on the viewer's device. People choose identities and can adjust or add boxes. On the first tag, **Use as portrait** is checked automatically. Uncheck it to skip the portrait, or check it on another photo to change the portrait. Every invited member can edit tags, see photo history and download originals, which may include GPS data. Photo changes appear immediately.
 4. Set the photo quota below the available disk capacity. It defaults to 10 GB, warns at 80% and counts previews and incomplete uploads. It does not measure cloud charges. Set up provider billing alerts separately.
 
 ## Development

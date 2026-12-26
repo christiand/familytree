@@ -316,15 +316,17 @@ try {
   assert(photo.faces.length);
   await click("face");
   await p.selectOption("#tagName", "1");
-  await p.check("#portrait");
+  assert(await p.isChecked("#portrait"));
   await click("addBox");
   await p.click("#scene", { position: { x: 10, y: 10 } });
   await p.selectOption("#tagName", "2");
+  assert(await p.isChecked("#portrait"));
+  await p.uncheck("#portrait");
   await click("savePrint");
   await p.waitForSelector("[data-action=original]");
   await shot("tagged");
   const saved = await tree();
-  assert.equal(saved.portraits[0].person, "1");
+  assert.deepEqual(saved.portraits, [{ person: "1", photo: photo.id }]);
   assert.equal(saved.photos[0].faces.filter((f) => f.person).length, 2);
   const url = base + "/api/image/" + photo.id + "/";
   for (const part of ["thumb", "preview", "0", "1"]) {
@@ -373,6 +375,38 @@ try {
     409,
   );
   assert.equal((await tree()).photos[0].caption, "New caption");
+  assert.deepEqual((await tree()).portraits, saved.portraits);
+  // Simulate a pre-feature snapshot with one unselected single-photo tag.
+  const prePortraits = new DatabaseSync(cwd + "/private/family.sqlite");
+  prePortraits.exec("PRAGMA user_version=0");
+  prePortraits.close();
+  assert.deepEqual((await tree()).portraits.map((t) => t.person).sort(), [
+    "1",
+    "2",
+  ]);
+  await click("gallery");
+  await click("upload");
+  await p.setInputFiles("#files", {
+    ...image,
+    name: "Second.jpg",
+    buffer: jpg,
+  });
+  await click("sendPhotos");
+  await p.waitForSelector("#scene");
+  await click("face");
+  await p.selectOption("#tagName", "1");
+  assert.equal(await p.isChecked("#portrait"), false);
+  await p.selectOption("#tagName", "3");
+  assert(await p.isChecked("#portrait"));
+  await p.selectOption("#tagName", "1");
+  assert.equal(await p.isChecked("#portrait"), false);
+  await click("savePrint");
+  await p.waitForSelector("[data-action=original]");
+  assert.equal(
+    (await tree()).portraits.find((t) => t.person === "1").photo,
+    photo.id,
+  );
+  await click("close");
   assert.equal((await post(member, "history", {})).status(), 200);
   for (let proposal of [
     {
@@ -411,7 +445,7 @@ try {
   // Simulate the quota boundary without writing a large file.
   const quota = new DatabaseSync(cwd + "/private/family.sqlite");
   const prior = quota.prepare("select charged from album").get().charged;
-  quota.prepare("update album set charged=?").run(9999999500);
+  quota.prepare("update album set charged=?").run(4999999750);
   const reservation = {
     digest: "a".repeat(64),
     hashes: ["a".repeat(64)],

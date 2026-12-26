@@ -189,6 +189,21 @@ async function data(path, body, headers, out, site) {
     CREATE TABLE IF NOT EXISTS portraits(person TEXT PRIMARY KEY REFERENCES people,photo TEXT REFERENCES album);
     CREATE TABLE IF NOT EXISTS photo_config(gigabytes INTEGER);
     INSERT INTO photo_config SELECT 10 WHERE NOT EXISTS(SELECT 1 FROM photo_config);`);
+    // One-time migration. A later explicit opt-out must survive reloads.
+    if (one("PRAGMA user_version").user_version === 0) {
+      db.exec(`
+        INSERT OR IGNORE INTO portraits(person, photo)
+        SELECT p.id, min(a.id)
+        FROM album a JOIN json_each(a.faces) f
+        JOIN people p ON p.id=json_extract(f.value,'$.person')
+        WHERE a.ready=1 AND NOT EXISTS (
+          SELECT 1 FROM tags t JOIN media m ON m.id=t.media
+          WHERE t.person=p.id AND m.portrait=1
+        )
+        GROUP BY p.id HAVING count(DISTINCT a.id)=1;
+        PRAGMA user_version=1;
+      `);
+    }
     const rate = 1 / 1e9,
       chunkSize = 3000000,
       previewBudget = 2600000;
@@ -549,6 +564,24 @@ async function data(path, body, headers, out, site) {
           caption = opt(body.caption, 1500),
           taken = opt(body.taken, 80),
           place = opt(body.place);
+        // A metadata-only edit can omit portrait flags. Retain existing choices.
+        for (const f of faces) {
+          if (!f.person || Object.hasOwn(f, "portrait")) continue;
+          const choice = one(
+            "select photo from portraits where person=?",
+            f.person,
+          );
+          f.portrait = choice
+            ? choice.photo === m.id
+            : !one(
+                `select 1 from album a, json_each(a.faces) f
+             where a.ready=1 and json_extract(f.value,'$.person')=?
+             union all select 1 from tags t join media m on m.id=t.media
+             where t.person=? and m.portrait=1 limit 1`,
+                f.person,
+                f.person,
+              );
+        }
         for (const f of faces)
           if (f.person && f.portrait && Object.hasOwn(f, "expectedPortrait")) {
             const portrait =

@@ -836,6 +836,13 @@ async function original(m) {
   }
   return new Blob(chunks, { type: m.mime });
 }
+// Only offer a new default on the first tag. An unchecked box is intentional.
+function defaultPortrait(person, photo) {
+  if (!person) return false;
+  const selected = d.portraits.find((t) => t.person === person);
+  if (selected) return selected.photo === photo;
+  return !forPerson(person).length && !media(person).some((m) => m.portrait);
+}
 let editing;
 function openPrint(id, person = "", edit = false, note = "") {
   const m = album().find((p) => p.id === id);
@@ -933,7 +940,10 @@ function openPrint(id, person = "", edit = false, note = "") {
       if (old) {
         f.person = old.person;
         Object.assign(old, f);
-      } else a.index = faces.push(f) - 1;
+      } else {
+        f.portrait = defaultPortrait(f.person, id);
+        a.index = faces.push(f) - 1;
+      }
       a.person = "";
       drawFaces();
     };
@@ -977,6 +987,7 @@ function drawFaces(boxOnly = false) {
   }
   if (person && !f.person) {
     f.person = person;
+    f.portrait = defaultPortrait(person, m.id);
     editing.person = "";
   }
   const options = (filter) =>
@@ -1019,9 +1030,7 @@ function drawFaces(boxOnly = false) {
   };
   $("#tagName").onchange = (e) => {
     f.person = e.target.value;
-    f.portrait = d.portraits.some(
-      (t) => t.photo === m.id && t.person === f.person,
-    );
+    f.portrait = defaultPortrait(f.person, m.id);
     $("#portrait").checked = f.portrait;
     drawFaces(true);
   };
