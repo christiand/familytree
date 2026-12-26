@@ -1,0 +1,13 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE people(id TEXT PRIMARY KEY, name TEXT NOT NULL, native TEXT, aliases TEXT, status TEXT CHECK(status IN ('Living','Deceased','Unknown')), story TEXT, root INTEGER, avatar INTEGER, birthName TEXT DEFAULT '', birthNative TEXT DEFAULT '', formerSurnames TEXT DEFAULT '[]');
+CREATE TABLE links(id TEXT PRIMARY KEY, a TEXT NOT NULL REFERENCES people,b TEXT NOT NULL REFERENCES people,kind TEXT NOT NULL,detail TEXT, CHECK(a<>b), UNIQUE(a,b,kind));
+CREATE TABLE claims(id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people, fact TEXT NOT NULL,value TEXT NOT NULL, source TEXT,confidence TEXT,preferred INTEGER);
+CREATE UNIQUE INDEX preferred ON claims(person,fact) WHERE preferred=1;
+CREATE TABLE media(id TEXT PRIMARY KEY,title TEXT,mime TEXT,portrait INTEGER);
+CREATE TABLE tags(media TEXT REFERENCES media, person TEXT REFERENCES people,PRIMARY KEY(media,person));
+CREATE TABLE invitations(id TEXT PRIMARY KEY,label TEXT,hash TEXT UNIQUE, revoked INTEGER DEFAULT 0, lastUsed INTEGER);
+CREATE TABLE sessions(hash TEXT PRIMARY KEY, invitation TEXT REFERENCES invitations,expires INTEGER);
+CREATE TABLE passkeys(id TEXT PRIMARY KEY, key TEXT,counter INTEGER);
+CREATE TABLE challenges(hash TEXT PRIMARY KEY,challenge TEXT,setup INTEGER,expires INTEGER);
+CREATE TABLE proposals(id TEXT PRIMARY KEY,sender TEXT REFERENCES invitations,body TEXT,state TEXT DEFAULT 'Pending',created INTEGER);
+CREATE TABLE audit(time INTEGER,actor TEXT,event TEXT,detail TEXT);

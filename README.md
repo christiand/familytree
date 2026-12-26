@@ -1,0 +1,64 @@
+# Our Family
+
+A self-hosted family tree and photo archive designed for phones. Explore either parent's branch, follow ancestors, and keep competing accounts of dates and events with their sources. Search names in English or Cyrillic, including birth names and former surnames.
+
+The **public demo** at `/demo` contains 24 fictional people. The **private tree** starts empty. Its first administrator uses a passkey and gives each relative a revocable invitation. There is no shared password or default invitation.
+
+## Ask an agent to deploy it
+
+Give your agent access to the repository, cloud account and DNS provider. Replace the placeholders in this prompt.
+
+> Clone https://github.com/christiand/our-family. Use the deploy-our-family skill in .agents/skills/deploy-our-family/SKILL.md to install it on [provider] in [region] at [hostname]. My monthly budget is [amount]. Show me the cost before creating paid resources. Verify HTTPS, the fictional demo, private access controls and persistence. Give me the site URL and the command to retrieve my first-owner link privately. I will register my own passkey.
+
+Agents that discover repository skills can use `$deploy-our-family` from the checkout. Other agents can [read the same instructions](.agents/skills/deploy-our-family/SKILL.md). The portable deployment uses one Linux server, Docker Compose, Caddy and a persistent volume. It works with providers offering those facilities. A static site host alone cannot run the API.
+
+## Try it on your computer
+
+Install Docker with Compose v2. Run these commands in a terminal.
+
+```sh
+git clone https://github.com/christiand/our-family.git
+cd our-family
+docker compose up -d --build --wait
+```
+
+Open [the demo](http://localhost:3000/demo) or [the sign-in page](http://localhost:3000). To create the administrator on this local installation, run this command privately.
+
+```sh
+docker compose exec -T app cat private/admin-link.txt
+```
+
+Open the entire link, including its fragment, on the same computer. Register a passkey. The link expires after seven days and is removed after registration. Keep the link out of chat, logs, screenshots and issues.
+
+Use `docker compose down` to stop the local trial. The volume survives. **Adding `-v` deletes the volume.** Use a separate deployment for a public hostname. Passkeys are bound to the site where they were registered.
+
+## Host it on a domain
+
+On a fresh Linux server with Docker Compose v2, Git and curl, point your chosen hostname to the server and allow incoming TCP ports 80 and 443. Use a stable address and an encrypted disk. See [operations](OPERATIONS.md) for sizing, backups and recovery. From a fresh checkout on that server run the following, replacing the example hostname.
+
+```sh
+.agents/skills/deploy-our-family/scripts/deploy.sh family.example.org
+```
+
+The script saves the hostname in a local `.env`, builds the app, starts Caddy for HTTPS and checks access controls. Once it succeeds, use a **private terminal on the server** to retrieve the link.
+
+```sh
+docker compose -f compose.cloud.yaml exec -T app cat private/admin-link.txt
+```
+
+Open it on your own device and save your passkey. After enrollment, sign in from the home page. The public `/admin-setup` page alone cannot grant access.
+
+## Start your tree
+
+1. Choose **Add first person** or go to **Administration → Import records**. See [the JSON and GEDCOM guide](IMPORT.md). Keep all real records outside this repository. The demo is bundled into the public JavaScript, so never put real people in `demo.json`.
+2. In **Administration → Invitations**, issue one token per relative. Copy each token once and send it privately. Tree contributions go to the administrator for review.
+3. In **Gallery**, upload JPEG, PNG or WebP files, up to 50 MB each and 50 files per selection. Face detection runs on the viewer's device. People choose identities and can adjust or add boxes. Select **Use as portrait** to show that crop in the tree. Every invited member can edit tags, see photo history and download originals, which may include GPS data. Photo changes appear immediately.
+4. Set the photo quota below the available disk capacity. It defaults to 10 GB, warns at 80% and counts previews and incomplete uploads. It does not measure cloud charges. Set up provider billing alerts separately.
+
+## Development
+
+Use Node.js 24. Run `npm ci`, `npm run build`, then `npm start`. Open `http://localhost:3000` and read the link from `private/admin-link.txt`. Run `npm test` with Chromium installed. Set `CHROMIUM` if the executable is outside `/usr/bin/chromium`. Tests use isolated fictional data and a simulated passkey.
+
+## License
+
+[MIT](LICENSE). Third-party packages, fonts, icons, avatar artwork and model assets retain their own licenses. See [notices](public/licenses) and package metadata.

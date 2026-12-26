@@ -1,0 +1,31 @@
+{
+  "name": "our-family",
+  "version": "1.0.0",
+  "description": "Self-hosted family tree and private photo archive",
+  "scripts": {
+    "test": "node test.mjs",
+    "start": "node server.mjs",
+    "build": "node build.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@dicebear/avataaars": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
+    "@fontsource/dm-sans": "^6.0.0",
+    "@fontsource/lora": "^6.0.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "@vladmandic/face-api": "^1.7.15",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "lucide": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.34.5"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "private": true
+}

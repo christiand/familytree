@@ -1,0 +1,992 @@
+{
+  "version": 1,
+  "people": [
+    {
+      "id": "1",
+      "name": "Aleksandar Petrov",
+      "native": "Александар Петров",
+      "aliases": "Sasho",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "Aleksandar grew up near the old bazaar in Bitola. He spent forty years teaching mathematics and still keeps a notebook of puzzles for his grandchildren.",
+      "status": "Living",
+      "root": 1,
+      "avatar": 1
+    },
+    {
+      "id": "2",
+      "name": "Elena Petrova",
+      "native": "Елена Петрова",
+      "aliases": "",
+      "birthName": "Elena Naumova",
+      "birthNative": "Елена Наумова",
+      "formerSurnames": [],
+      "story": "Elena learned to embroider from her mother. Her tablecloths, each with a different border of red flowers, have found homes across three generations.",
+      "status": "Living",
+      "root": 0,
+      "avatar": 2
+    },
+    {
+      "id": "3",
+      "name": "Nikola Petrov",
+      "native": "Никола Петров",
+      "aliases": "Niko",
+      "birthName": "Nikola Petrov",
+      "birthNative": "Никола Петров",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 3
+    },
+    {
+      "id": "4",
+      "name": "Marija Petrova",
+      "native": "Марија Петрова",
+      "aliases": "",
+      "birthName": "Marija Ilievska",
+      "birthNative": "Марија Илиевска",
+      "formerSurnames": [
+        "Markovska",
+        "Trajkovska"
+      ],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 4
+    },
+    {
+      "id": "5",
+      "name": "Vesna Dimitrova",
+      "native": "Весна Димитрова",
+      "aliases": "",
+      "birthName": "Vesna Petrova",
+      "birthNative": "Весна Петрова",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 5
+    },
+    {
+      "id": "6",
+      "name": "Goran Dimitrov",
+      "native": "Горан Димитров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 6
+    },
+    {
+      "id": "7",
+      "name": "Stefan Petrov",
+      "native": "Стефан Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 7
+    },
+    {
+      "id": "8",
+      "name": "Ana Petrova",
+      "native": "Ана Петрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 8
+    },
+    {
+      "id": "9",
+      "name": "Luka Petrov",
+      "native": "Лука Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 9
+    },
+    {
+      "id": "10",
+      "name": "Mila Petrova",
+      "native": "Мила Петрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 10
+    },
+    {
+      "id": "11",
+      "name": "Katerina Stojanovska",
+      "native": "Катерина Стојановска",
+      "aliases": "",
+      "birthName": "Katerina Petrova",
+      "birthNative": "Катерина Петрова",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Deceased",
+      "root": 1,
+      "avatar": 11
+    },
+    {
+      "id": "12",
+      "name": "Boris Stojanovski",
+      "native": "Борис Стојановски",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Deceased",
+      "root": 0,
+      "avatar": 12
+    },
+    {
+      "id": "13",
+      "name": "Petar Petrov",
+      "native": "Петар Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 1,
+      "avatar": 13
+    },
+    {
+      "id": "14",
+      "name": "Sofija Petrova",
+      "native": "Софија Петрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 14
+    },
+    {
+      "id": "15",
+      "name": "Andrej Stojanovski",
+      "native": "Андреј Стојановски",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 15
+    },
+    {
+      "id": "16",
+      "name": "Irena Petrova",
+      "native": "Ирена Петрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 16
+    },
+    {
+      "id": "17",
+      "name": "Martin Petrov",
+      "native": "Мартин Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 17
+    },
+    {
+      "id": "18",
+      "name": "Damjan Petrov",
+      "native": "Дамјан Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Deceased",
+      "root": 0,
+      "avatar": 18
+    },
+    {
+      "id": "19",
+      "name": "Zora Petrova",
+      "native": "Зора Петрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Deceased",
+      "root": 0,
+      "avatar": 19
+    },
+    {
+      "id": "20",
+      "name": "David Dimitrov",
+      "native": "Давид Димитров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 20
+    },
+    {
+      "id": "21",
+      "name": "Biljana Nikolova",
+      "native": "Билјана Николова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 21
+    },
+    {
+      "id": "22",
+      "name": "Filip Petrov",
+      "native": "Филип Петров",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 22
+    },
+    {
+      "id": "23",
+      "name": "Teodora Stojanovska",
+      "native": "Теодора Стојановска",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 23
+    },
+    {
+      "id": "24",
+      "name": "Sara Dimitrova",
+      "native": "Сара Димитрова",
+      "aliases": "",
+      "birthName": "",
+      "birthNative": "",
+      "formerSurnames": [],
+      "story": "",
+      "status": "Living",
+      "root": 0,
+      "avatar": 24
+    }
+  ],
+  "links": [
+    {
+      "id": "44211131-352f-444e-9c30-992f36baa4a6",
+      "a": "1",
+      "b": "2",
+      "kind": "Spouse",
+      "detail": "Married in 1954"
+    },
+    {
+      "id": "bab923d4-1656-4d79-83a7-9c55e87e0fc3",
+      "a": "1",
+      "b": "3",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "11d5ea14-644a-42a3-bab1-3896933d517f",
+      "a": "2",
+      "b": "3",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "69006c2d-ef53-401c-8bd2-2386d2df4247",
+      "a": "1",
+      "b": "5",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "e2622368-9188-47f7-9037-78b05d7d6502",
+      "a": "2",
+      "b": "5",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "148c9552-dea5-4dcb-ae11-731a89e0357a",
+      "a": "3",
+      "b": "4",
+      "kind": "Divorced",
+      "detail": ""
+    },
+    {
+      "id": "dc4d101f-de53-4e72-b83c-6a23c08c93d9",
+      "a": "3",
+      "b": "7",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "0793beba-d635-45b3-bc9a-eab2174c720d",
+      "a": "4",
+      "b": "7",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "53148788-333e-48ff-8374-4fe597f52a5e",
+      "a": "3",
+      "b": "8",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "d0656d0f-dcf4-46b8-9592-12cfc453353f",
+      "a": "4",
+      "b": "8",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "ea6060d8-0684-4d9d-8791-9acdc9b85853",
+      "a": "5",
+      "b": "6",
+      "kind": "Spouse",
+      "detail": ""
+    },
+    {
+      "id": "dad025b1-46b5-4a78-bb18-b35927e30ae5",
+      "a": "5",
+      "b": "20",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "715129aa-9f82-4280-a9f4-4edf1c8f1ac1",
+      "a": "6",
+      "b": "20",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "19b3e30e-bf5e-45bc-b48c-d1aee863e642",
+      "a": "11",
+      "b": "12",
+      "kind": "Spouse",
+      "detail": ""
+    },
+    {
+      "id": "d1114b3e-e2fd-4d33-87e0-8998494f96b9",
+      "a": "11",
+      "b": "15",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "bd0c0d78-6bde-4ac1-ae92-569577b367b2",
+      "a": "12",
+      "b": "15",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "835cac8e-bc85-414d-adc6-aa177338f59b",
+      "a": "13",
+      "b": "14",
+      "kind": "Spouse",
+      "detail": ""
+    },
+    {
+      "id": "d6d1892f-fa7b-49e1-823c-bfb2fffa9d22",
+      "a": "13",
+      "b": "16",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "69a27571-d93e-4c74-ac48-8f88a6018a54",
+      "a": "14",
+      "b": "16",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "df99bd66-4680-42bb-a1d7-1c6fc9f61477",
+      "a": "13",
+      "b": "17",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "0ccea685-ec46-4280-8422-b1f2f8e12659",
+      "a": "14",
+      "b": "17",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "93ff33dd-7119-4f34-9200-d2094e62843a",
+      "a": "18",
+      "b": "19",
+      "kind": "Spouse",
+      "detail": ""
+    },
+    {
+      "id": "49e53669-398a-4295-909c-fc3e977f1670",
+      "a": "18",
+      "b": "1",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "da2ef5ca-434d-4215-8126-7ae648746f99",
+      "a": "19",
+      "b": "1",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "0fe72f1d-edef-4743-8334-85a23ec29121",
+      "a": "18",
+      "b": "11",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "10f59856-137e-4476-9a4e-eb24ef0ae394",
+      "a": "19",
+      "b": "11",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "fcd47d7f-990b-45cc-a1bf-02f49a941e48",
+      "a": "18",
+      "b": "13",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "f14a2838-f699-4b70-b29c-9be7e72d41f2",
+      "a": "19",
+      "b": "13",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "3235c4ed-ffbc-429a-bb6b-a702b960bcb2",
+      "a": "3",
+      "b": "21",
+      "kind": "Partner",
+      "detail": ""
+    },
+    {
+      "id": "8482aa14-5daf-4b39-a1a2-31bf03374db4",
+      "a": "3",
+      "b": "22",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "9406bb67-9fc3-4b8a-9b56-58fcb445b320",
+      "a": "21",
+      "b": "22",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "2c114ca1-95c4-4cce-903d-907965d2d7b5",
+      "a": "7",
+      "b": "9",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "9d108d28-999d-49f3-8738-4ac37206394b",
+      "a": "7",
+      "b": "10",
+      "kind": "Adoptive parent",
+      "detail": ""
+    },
+    {
+      "id": "3512a116-f389-471b-b30f-569011ce218e",
+      "a": "15",
+      "b": "23",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "78275b43-a65f-4c1f-9048-a6be83267b53",
+      "a": "6",
+      "b": "24",
+      "kind": "Parent",
+      "detail": ""
+    },
+    {
+      "id": "0126b41d-9945-41b8-b64b-daa7d96be653",
+      "a": "5",
+      "b": "24",
+      "kind": "Stepparent",
+      "detail": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "617d1e82-1db4-4e18-a197-8c2c7e5737af",
+      "person": "1",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "d7f74510-df15-47e0-9b71-e37e65c697d5",
+      "person": "2",
+      "fact": "Gender",
+      "value": "F",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "2d569c79-710f-4e7f-8fd8-465dddd289ae",
+      "person": "2",
+      "fact": "Birth date",
+      "value": "1936",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "fcd81871-5148-45fa-94d9-ffe2179b2724",
+      "person": "2",
+      "fact": "Birthplace",
+      "value": "Ohrid",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "d3885075-79c3-4aea-8115-4bc948048db1",
+      "person": "3",
+      "fact": "Birth date",
+      "value": "1956",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "9097b0a7-9f12-441c-b07d-e76767d7db28",
+      "person": "3",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "e0de70f0-9467-45f7-b511-f7a538fa2cdc",
+      "person": "4",
+      "fact": "Gender",
+      "value": "F",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "d161b226-c07f-4cbc-89e9-317493f6ba0e",
+      "person": "4",
+      "fact": "Birth date",
+      "value": "1959",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "542a4541-e19e-40e0-896a-4d31e4a5f3cc",
+      "person": "4",
+      "fact": "Birthplace",
+      "value": "Skopje",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "26d15632-a74c-47f7-8b34-d23fe5d4402d",
+      "person": "5",
+      "fact": "Gender",
+      "value": "F",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "91f2d90a-3302-4743-8376-4c5a430577f8",
+      "person": "5",
+      "fact": "Birth date",
+      "value": "1961",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "a7171b49-3215-43c2-8ea3-75961e9647f7",
+      "person": "5",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "8095548f-9e5f-44d8-8d8f-3a4c5f003883",
+      "person": "6",
+      "fact": "Birth date",
+      "value": "1960",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "7d6ed2d0-45ac-4707-9b3e-def63e42a2b2",
+      "person": "6",
+      "fact": "Birthplace",
+      "value": "Prilep",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "c767348c-e6f0-4f09-8d14-fa72d283c2c0",
+      "person": "7",
+      "fact": "Birth date",
+      "value": "1984",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "253805e6-6d3a-4230-ab94-d8f79237b31c",
+      "person": "7",
+      "fact": "Birthplace",
+      "value": "Ohrid",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "09f0e44d-a603-4c96-9ead-8721d9d368a3",
+      "person": "8",
+      "fact": "Birth date",
+      "value": "1987",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "2b805d61-0fd2-4aa8-9ba8-d3b9b3953238",
+      "person": "8",
+      "fact": "Birthplace",
+      "value": "Skopje",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "9ab347ea-2ff3-474e-b5af-98e55020fcff",
+      "person": "9",
+      "fact": "Birth date",
+      "value": "2014",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "0c550c08-732e-4ee3-91cf-4dffd4f32a75",
+      "person": "10",
+      "fact": "Birth date",
+      "value": "2017",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "d12bb826-57f8-41f0-b28a-87a6f3bb6e9d",
+      "person": "11",
+      "fact": "Gender",
+      "value": "F",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "c92d5850-5937-430c-b446-5dad0c88fcf0",
+      "person": "11",
+      "fact": "Birth date",
+      "value": "1935",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "b95908e7-a600-46ea-8e56-c0ded7f87ca2",
+      "person": "11",
+      "fact": "Death date",
+      "value": "2019",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "7c96ca2f-4493-46fa-ae46-636190140146",
+      "person": "11",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "2966b440-662e-4752-b941-898bd2375b45",
+      "person": "12",
+      "fact": "Birth date",
+      "value": "1932",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "c34b4df2-3820-49da-a479-5a96505c498b",
+      "person": "12",
+      "fact": "Death date",
+      "value": "2011",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "5fecb3af-475f-43a9-9b37-3672675859b0",
+      "person": "13",
+      "fact": "Birth date",
+      "value": "1939",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "7d0337b4-2cea-49ef-ad7e-5119af533e66",
+      "person": "13",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "df506eea-b8e5-4a87-8554-f4eff7586e8e",
+      "person": "14",
+      "fact": "Birth date",
+      "value": "1942",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "fcb4cf45-c6dc-4a81-b65f-3fdad3189b74",
+      "person": "15",
+      "fact": "Birth date",
+      "value": "1964",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "0dc7f580-31de-49fa-a75b-339092ddc2e3",
+      "person": "16",
+      "fact": "Birth date",
+      "value": "1969",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "000cf6d3-0978-4600-bce9-1efea40dda72",
+      "person": "17",
+      "fact": "Birth date",
+      "value": "1973",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "2f29b2ed-71ed-4bda-94ac-d417333ed947",
+      "person": "18",
+      "fact": "Birth date",
+      "value": "About 1904",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "507d0a30-8d4a-4818-a427-631b5476a741",
+      "person": "18",
+      "fact": "Death date",
+      "value": "1976",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "c0e7da73-d221-4f7b-9695-4d86f401a708",
+      "person": "18",
+      "fact": "Birthplace",
+      "value": "Bitola",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "b5a22845-f66b-481a-a2db-4539dc039cf0",
+      "person": "19",
+      "fact": "Birth date",
+      "value": "1909",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "e81e66c7-fb72-460f-865a-05887be1d775",
+      "person": "19",
+      "fact": "Death date",
+      "value": "1996",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "80596f1a-b515-47f6-95ee-e05f8e5aa8dc",
+      "person": "20",
+      "fact": "Birth date",
+      "value": "1990",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "b991989b-28f6-4892-bd24-f78e99abf0af",
+      "person": "21",
+      "fact": "Birth date",
+      "value": "1963",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "75c0b3c8-0fb9-47b6-acb3-f8443172e1ba",
+      "person": "22",
+      "fact": "Birth date",
+      "value": "1996",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "0ab70f9a-5676-4d9d-ae0f-5ff637eb9c3b",
+      "person": "23",
+      "fact": "Birth date",
+      "value": "1994",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "0887f11a-38b9-4302-8a00-0c088840ed8c",
+      "person": "24",
+      "fact": "Birth date",
+      "value": "1993",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    },
+    {
+      "id": "95f93599-65ca-417d-8d65-91156d4b22f7",
+      "person": "1",
+      "fact": "Birth date",
+      "value": "12 March 1932",
+      "source": "Birth certificate, Bitola",
+      "preferred": 1,
+      "confidence": "High"
+    },
+    {
+      "id": "815841aa-80b5-49a1-9922-e005fbfa7a18",
+      "person": "1",
+      "fact": "Birth date",
+      "value": "14 March 1932",
+      "source": "Parish register",
+      "preferred": 0,
+      "confidence": "Medium"
+    },
+    {
+      "id": "5bc06ec3-f95b-4d5d-aa1a-cb355c444c94",
+      "person": "1",
+      "fact": "Birth date",
+      "value": "About 1931",
+      "source": "Interview with Katerina",
+      "preferred": 0,
+      "confidence": "Low"
+    },
+    {
+      "id": "05664d2f-9f80-40ef-8620-fe7d9f5df511",
+      "person": "1",
+      "fact": "Occupation",
+      "value": "Mathematics teacher",
+      "source": "Petrov family notebook",
+      "preferred": 1,
+      "confidence": "Medium"
+    }
+  ],
+  "media": [],
+  "tags": []
+}

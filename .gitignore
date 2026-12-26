@@ -1,0 +1,17 @@
+node_modules
+private
+dist
+*.zip
+public/*.woff2
+public/app.js
+public/a*.svg
+public/detector.js
+public/tiny_face_detector_model*
+.env*
+*.sqlite*
+*.db*
+*.ged
+*.pem
+*.key
+backups/
+*.tar*
