@@ -57,6 +57,12 @@ Open it on your own device and save your passkey. After enrollment, sign in from
 3. In **Gallery**, upload JPEG, PNG or WebP files, up to 50 MB each and 50 files per selection. Face detection runs on the viewer's device. People choose identities and can adjust or add boxes. On the first tag, **Use as portrait** is checked automatically. Uncheck it to skip the portrait, or check it on another photo to change the portrait. Every invited member can edit tags, see photo history and download originals, which may include GPS data. Photo changes appear immediately.
 4. Set the photo quota below the available disk capacity. It defaults to 10 GB, warns at 80% and counts previews and incomplete uploads. It does not measure cloud charges. Set up provider billing alerts separately.
 
+## Add a relative
+
+Open a profile and choose **Add relative → Child**. Enter a name or select an existing match. Check the suggested second parent, choose a different person or leave it unknown. Expand **Parent roles** for adoptive parents and stepparents. Only the name is required for a new child. Add optional birth details now or open the saved profile later for photos and facts.
+
+The same menu adds parents, partners, siblings and other relationships. Choose which children or siblings share a new parent. For half-siblings, select at most one shared parent. Check the connection preview before saving. An admin publishes immediately. For members, one review covers the person and all of the selected relationships. Use the main **Add** or **Contribute** menu for a new person whose relationships are unknown.
+
 ## Development
 
 Use Node.js 24. Run `npm ci`, `npm run build`, then `npm start`. Open `http://localhost:3000` and read the link from `private/admin-link.txt`. Run `npm test` with Chromium installed. Set `CHROMIUM` if the executable is outside `/usr/bin/chromium`. Tests use isolated fictional data and a simulated passkey.

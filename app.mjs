@@ -6,7 +6,14 @@ import {
   startRegistration,
 } from "@simplewebauthn/browser";
 import { zipSync, strToU8 } from "fflate";
-import { types, facts } from "./types.mjs";
+import {
+  roles,
+  parentKinds,
+  relatedChoices,
+  relativeLinks,
+  types,
+  facts,
+} from "./types.mjs";
 import {
   TreePine,
   Network,
@@ -170,14 +177,21 @@ function toast(t) {
   clearTimeout(timer);
   timer = setTimeout(() => (e.hidden = true), 5000);
 }
-function modal(title, html) {
+function modal(title, html, onBack = null) {
   dialog.innerHTML =
-    '<div class="bar"><h2>' +
+    '<div class="bar">' +
+    (onBack ? icon("dialogBack", "ArrowLeft", "Back") : "") +
+    "<h2>" +
     h(title) +
     "</h2>" +
     icon("close", "X", "Close") +
     "</div>" +
     html;
+  if (onBack)
+    dialog.querySelector("[data-action=dialogBack]").onclick = (event) => {
+      event.stopPropagation();
+      execute(onBack);
+    };
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
@@ -919,6 +933,7 @@ function openPrint(id, person = "", edit = false, note = "") {
                   ),
             )
             .join("")),
+    edit ? () => openPrint(id, person) : null,
   );
   const img = $("#scene");
   img.onload = () => {
@@ -1256,6 +1271,14 @@ function profile(k, openFact = "") {
             "primary full",
             k,
           )) +
+      (demo
+        ? ""
+        : btn(
+            "addRelative",
+            I("Plus") + "Add relative",
+            "full add-relative",
+            k,
+          )) +
       facts
         .map((f) => {
           let cs = d.claims.filter((c) => c.person === k && c.fact === f);
@@ -1372,6 +1395,435 @@ const check = (text, key, v) =>
   ">" +
   text +
   "</label>";
+function relativeMenu(anchor) {
+  current = anchor;
+  modal(
+    "Add relative",
+    '<div class="kin-context">' +
+      avatar(P(anchor)) +
+      "<span><small>Related to</small><strong>" +
+      h(P(anchor).name) +
+      "</strong></span></div>" +
+      ["child", "parent", "partner", "sibling", "other"]
+        .map((key) => [key, roles[key]])
+        .map(([key, role]) =>
+          btn(
+            "relation",
+            role.label + I("ChevronRight"),
+            "relative kin-choice",
+            key,
+          ),
+        )
+        .join(""),
+    () => profile(anchor),
+  );
+}
+function matchPeople(text, exclude) {
+  const q = text.trim().toLowerCase();
+  if (!q) return [];
+  const score = (p) =>
+    [
+      p.name,
+      p.native,
+      p.birthName,
+      p.birthNative,
+      p.aliases,
+      ...(p.formerSurnames || []).flatMap((n) => [
+        n,
+        p.name.split(" ")[0] + " " + n,
+      ]),
+    ].reduce((best, v) => {
+      const s = v?.toLowerCase() || "";
+      return Math.min(
+        best,
+        s === q ? 0 : s.startsWith(q) ? 1 : s.includes(q) ? 2 : 3,
+      );
+    }, 3);
+  return d.people
+    .filter((p) => p.id !== exclude && score(p) < 3)
+    .sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+}
+function relativeForm(role, anchor = "", draft = {}, review = null) {
+  const standalone = role === "standalone",
+    spec = roles[role],
+    p = draft.profile || {};
+  const title = standalone ? "New person" : "Add " + spec.label.toLowerCase();
+  const candidates = relatedChoices(d.links, anchor, role);
+  const currentPartners = partners(anchor).filter((l) =>
+    ["Spouse", "Partner"].includes(l.kind),
+  );
+  const partnerIDs = [
+    ...new Set(partners(anchor).map((l) => other(l, anchor))),
+  ];
+  const suggested =
+    role === "child" && partnerIDs.length === 1 && currentPartners.length
+      ? partnerIDs[0]
+      : "";
+  const second = draft.extra?.[0]?.person ?? (review ? "" : suggested);
+  const otherOptions = d.people
+    .filter((x) => x.id !== anchor)
+    .sort(
+      (a, b) =>
+        Number(partnerIDs.includes(b.id)) - Number(partnerIDs.includes(a.id)) ||
+        a.name.localeCompare(b.name),
+    );
+  const initialKind =
+    draft.kind ?? (role === "other" ? "Former partner" : spec.kinds[0]);
+  const roleHeading = {
+    parent: "Parent role",
+    child: "First parent’s role",
+    partner: "Relationship",
+    sibling: "Relationship",
+    other: "Relationship to " + P(anchor)?.name,
+  };
+  const fieldLabel = {
+    parent: "Also parent of these siblings",
+    partner: "Also parent of these children",
+    sibling: "Shared parents",
+  };
+  const more =
+    role === "child"
+      ? select(
+          "Second parent",
+          "second",
+          [
+            ["", "Unknown or not recorded"],
+            ...otherOptions.map((person) => {
+              const union = partners(anchor).find(
+                (l) => other(l, anchor) === person.id,
+              );
+              return [
+                person.id,
+                person.name +
+                  (union ? " · " + union.kind : "") +
+                  (C(person.id, "Birth date")
+                    ? " · " + C(person.id, "Birth date")
+                    : ""),
+              ];
+            }),
+          ],
+          second,
+        ) +
+        '<details class="kin-roles" ' +
+        (review ? "open" : "") +
+        '><summary>Parent roles</summary><div class="kin-options">' +
+        select(roleHeading[role], "kind", spec.kinds, initialKind) +
+        '<div id="second-role">' +
+        select(
+          "Second parent’s role",
+          "secondKind",
+          parentKinds,
+          draft.extra?.[0]?.kind,
+        ) +
+        "</div></div></details>"
+      : candidates.length
+        ? '<fieldset class="kin-extras"><legend>' +
+          fieldLabel[role] +
+          "</legend>" +
+          candidates
+            .map((o, i) => {
+              const prior = draft.extra?.find((e) => e.person === o.person);
+              const enabled = review
+                ? !!prior
+                : role === "sibling" && o.kind === "Parent";
+              return (
+                '<div class="kin-extra">' +
+                check(
+                  h(P(o.person).name) + " · " + years(P(o.person)),
+                  "extra" + i,
+                  enabled,
+                ) +
+                "<div " +
+                (enabled ? "" : "hidden") +
+                ">" +
+                select(
+                  "Parent role",
+                  "role" + i,
+                  parentKinds,
+                  prior?.kind || o.kind,
+                ) +
+                "</div></div>"
+              );
+            })
+            .join("") +
+          "</fieldset>"
+        : "";
+  modal(
+    review ? "Review · " + spec.label : title,
+    '<form id="change" class="kin-form">' +
+      (standalone
+        ? ""
+        : '<div class="kin-context">' +
+          avatar(P(anchor)) +
+          "<span><small>" +
+          {
+            child: "First parent",
+            parent: "Child",
+            partner: "Partner",
+            sibling: "Sibling",
+            other: "Related to",
+          }[role] +
+          "</small><strong>" +
+          h(P(anchor).name) +
+          "</strong></span></div>") +
+      '<div id="kin-search">' +
+      input(
+        standalone ? "Full name" : "Name · find or add a person",
+        "name",
+        p.name,
+        true,
+      ) +
+      '<div id="kin-matches" aria-live="polite"></div></div><div id="kin-existing" hidden></div>' +
+      (standalone
+        ? ""
+        : '<section class="kin-options">' +
+          (role === "child"
+            ? ""
+            : select(roleHeading[role], "kind", spec.kinds, initialKind)) +
+          more +
+          (role === "partner" || role === "other"
+            ? input("Dates or notes (optional)", "detail", draft.detail)
+            : "") +
+          "</section>") +
+      '<div id="kin-details">' +
+      input("Birth date (optional)", "birthDate", p.birthDate) +
+      "<small>A year or an approximate date is fine.</small>" +
+      "<details " +
+      (review ? "open" : "") +
+      '><summary>More personal details</summary><div class="kin-options">' +
+      input("Birthplace", "birthplace", p.birthplace) +
+      input("Source for birth details", "source", p.source) +
+      input("Birth name (full name)", "birthName", p.birthName) +
+      input("Macedonian name", "native", p.native) +
+      input("Birth name in Macedonian", "birthNative", p.birthNative) +
+      input(
+        "Former surnames (comma-separated)",
+        "formerSurnames",
+        (p.formerSurnames || []).join(", "),
+      ) +
+      input("Nicknames and other names", "aliases", p.aliases) +
+      select("Status", "status", ["Unknown", "Living", "Deceased"], p.status) +
+      '<label>Life story<textarea name="story">' +
+      h(p.story) +
+      "</textarea></label>" +
+      check(
+        "Show as a starting branch",
+        "root",
+        p.root ??
+          (standalone ||
+            role === "parent" ||
+            (role === "sibling" && !candidates.length)),
+      ) +
+      "</div></details></div>" +
+      '<div id="kin-summary" aria-live="polite"></div>' +
+      '<div class="kin-buttons">' +
+      (review ? btn("reject", "Reject", "plain", review) : "") +
+      '<button class="primary"></button></div></form>',
+    review ? admin : standalone ? () => choose() : () => relativeMenu(anchor),
+  );
+  const f = $("#change"),
+    field = (name) => f.elements.namedItem(name);
+  let existing = draft.existing || "",
+    distinct = false;
+  const name = field("name");
+  const extra = () =>
+    role === "child"
+      ? field("second").value
+        ? [{ person: field("second").value, kind: field("secondKind").value }]
+        : []
+      : candidates.flatMap((o, i) =>
+          field("extra" + i).checked
+            ? [{ person: o.person, kind: field("role" + i).value }]
+            : [],
+        );
+  function payload() {
+    const fields = Object.fromEntries(new FormData(f));
+    return {
+      type: "relative",
+      role,
+      anchor,
+      existing,
+      kind: fields.kind || "",
+      detail: fields.detail || "",
+      extra: extra(),
+      profile: existing
+        ? null
+        : {
+            name: fields.name.trim(),
+            root: !!fields.root,
+            native: fields.native,
+            birthName: fields.birthName,
+            birthNative: fields.birthNative,
+            formerSurnames: fields.formerSurnames
+              .split(",")
+              .map((n) => n.trim())
+              .filter(Boolean),
+            aliases: fields.aliases,
+            story: fields.story,
+            status: fields.status,
+            birthDate: fields.birthDate,
+            birthplace: fields.birthplace,
+            source: fields.source,
+          },
+    };
+  }
+  function summary() {
+    if (role === "child") {
+      $("#second-role").hidden = !field("second").value;
+      for (const opt of field("second").options)
+        opt.disabled = !!existing && opt.value === existing;
+    }
+    candidates.forEach((o, i) => {
+      const box = field("extra" + i);
+      box.disabled = existing === o.person;
+      if (box.disabled) box.checked = false;
+      box.closest(".kin-extra").lastElementChild.hidden = !box.checked;
+    });
+    const value = payload(),
+      who = existing ? P(existing).name : name.value.trim() || "New person";
+    const display = (k) => h(k ? P(k).name : who);
+    const lines = relativeLinks(value, "").map(
+      (l) =>
+        display(l.a) +
+        (l.kind === "Divorced"
+          ? " · divorced from "
+          : " · " + h(l.kind.toLowerCase()) + " of ") +
+        display(l.b),
+    );
+    $("#kin-summary").innerHTML = lines.length
+      ? "<strong>Connections</strong>" +
+        lines.map((t) => "<div>" + t + "</div>").join("")
+      : "";
+    $("#change .primary").textContent = review
+      ? "Approve and publish"
+      : !d.admin
+        ? "Submit for review"
+        : existing
+          ? "Link person"
+          : standalone
+            ? "Add person"
+            : "Add " +
+              (role === "other"
+                ? "relative"
+                : role === "partner"
+                  ? "partner"
+                  : role);
+  }
+  function matches() {
+    name.required = !existing;
+    $("#kin-search").hidden = !!existing;
+    $("#kin-details").hidden = !!existing;
+    const chosen = $("#kin-existing");
+    chosen.hidden = !existing;
+    const row = (p) =>
+      avatar(p) +
+      "<span>" +
+      h(p.name) +
+      "<small>" +
+      years(p) +
+      (p.native ? " · " + h(p.native) : "") +
+      "</small></span>";
+    if (existing) {
+      chosen.innerHTML =
+        '<div class="kin-context">' +
+        row(P(existing)) +
+        '<button type="button" class="plain">Change</button></div><small>Using this profile without changing its details.</small>';
+      chosen.querySelector("button").onclick = () => {
+        existing = "";
+        distinct = false;
+        matches();
+        name.focus();
+      };
+    }
+    const list = matchPeople(name.value, anchor),
+      box = $("#kin-matches");
+    box.innerHTML =
+      existing || !list.length
+        ? ""
+        : distinct
+          ? '<button type="button" class="plain" data-choice="show">Show possible matches</button>'
+          : "<small>Possible matches · " +
+            (standalone
+              ? "open an existing profile"
+              : "tap to link an existing person") +
+            '</small><div class="kin-list">' +
+            list
+              .map(
+                (p) =>
+                  '<button type="button" class="relative" data-person="' +
+                  h(p.id) +
+                  '">' +
+                  row(p) +
+                  I("ChevronRight") +
+                  "</button>",
+              )
+              .join("") +
+            '</div><button type="button" class="plain" data-choice="create">Create a new person instead</button>';
+    box.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.person) {
+        if (standalone) return profile(b.dataset.person);
+        existing = b.dataset.person;
+        if (role === "child" && field("second").value === existing)
+          field("second").value = "";
+      } else distinct = b.dataset.choice === "create";
+      matches();
+    };
+    summary();
+  }
+  name.oninput = () => {
+    distinct = false;
+    matches();
+  };
+  f.onchange = (e) => {
+    if (role === "sibling" && field("kind").value === "Half-sibling") {
+      candidates.forEach((o, i) => {
+        const box = field("extra" + i);
+        if (
+          e.target === field("kind") ||
+          (e.target.name.startsWith("extra") && box !== e.target)
+        )
+          box.checked = false;
+      });
+    }
+    summary();
+  };
+  f.saveRelative = async () => {
+    if (!existing && !name.value.trim()) throw Error("Enter a name.");
+    if (
+      !existing &&
+      !distinct &&
+      matchPeople(name.value, anchor).some(
+        (p) => p.name.toLowerCase() === name.value.trim().toLowerCase(),
+      )
+    ) {
+      if (
+        !confirm(
+          "That name already exists. Create a separate person with the same name?",
+        )
+      )
+        return;
+    }
+    const value = payload();
+    const result = review
+      ? await api("review", { id: review, approve: true, change: value })
+      : await api("submit", value);
+    dialog.close();
+    if (anchor) expanded.add(anchor);
+    await refresh();
+    if (review) await admin();
+    else if (result.personId) profile(result.personId);
+    else if (anchor) profile(anchor);
+    toast(
+      d.admin
+        ? "Changes published"
+        : "Submitted together for administrator review",
+    );
+  };
+  matches();
+}
+
 let choices = {
   profile: "Profile and life story",
   claim: "Fact or alternative claim",
@@ -1391,6 +1843,7 @@ function choose(k) {
           : btn("form", label + I("ChevronRight"), "relative", a),
       )
       .join(""),
+    k ? () => profile(k) : null,
   );
 }
 function form(type, x = {}, review = null) {
@@ -1474,12 +1927,25 @@ function form(type, x = {}, review = null) {
       "</button>" +
       (review ? btn("reject", "Reject submission", "plain", review) : "") +
       "</form>",
+    review ? admin : () => choose(current),
   );
   if (type === "profile" && !review)
     $("select[name=person]").onchange = (e) => {
       current = e.target.value;
       form(type);
     };
+}
+function proposalTitle(x) {
+  if (x.type !== "relative") return choices[x.type];
+  return h(
+    [
+      roles[x.role].label,
+      x.existing ? P(x.existing)?.name : x.profile.name,
+      P(x.anchor)?.name,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
 }
 async function admin() {
   adminData = await api("admin");
@@ -1496,7 +1962,7 @@ async function admin() {
             "review",
             h(q.label) +
               " · " +
-              choices[JSON.parse(q.body).type] +
+              proposalTitle(JSON.parse(q.body)) +
               I("ChevronRight"),
             "relative",
             q.id,
@@ -1614,6 +2080,7 @@ document.onsubmit = (e) => {
     let submit = f.querySelector("button:not([type=button])");
     submit.disabled = true;
     try {
+      if (f.saveRelative) return await f.saveRelative();
       switch (f.id) {
         case "registration":
           if (!enrollment) throw Error("Open your private setup link.");
@@ -1905,7 +2372,12 @@ document.onclick = (e) => {
       case "edit":
         choose(k);
         break;
+      case "addRelative":
+        return relativeMenu(k);
+      case "relation":
+        return relativeForm(k, current);
       case "form":
+        if (k === "new") return relativeForm("standalone");
         form(k);
         break;
       case "admin":
@@ -1913,6 +2385,7 @@ document.onclick = (e) => {
         break;
       case "review": {
         let x = JSON.parse(adminData.queue.find((q) => q.id === k).body);
+        if (x.type === "relative") return relativeForm(x.role, x.anchor, x, k);
         form(x.type, x, k);
         break;
       }

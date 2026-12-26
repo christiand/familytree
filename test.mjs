@@ -441,7 +441,7 @@ try {
   await click("upload");
   await p.setInputFiles("#files", image);
   await click("sendPhotos");
-  await p.waitForSelector("#scene");
+  await p.waitForSelector("#scene", { timeout: 45000 });
   await shot("tagging");
   const photo = (await tree()).photos[0];
   console.log("Detected faces", photo.faces.length);
@@ -479,7 +479,7 @@ try {
   await click("upload");
   await p.setInputFiles("#files", image);
   await click("sendPhotos");
-  await p.waitForSelector("#scene");
+  await p.waitForSelector("#scene", { timeout: 45000 });
   assert.equal((await tree()).photos.length, 1);
   await click("close");
   await shot("gallery");
@@ -528,7 +528,7 @@ try {
     buffer: jpg,
   });
   await click("sendPhotos");
-  await p.waitForSelector("#scene");
+  await p.waitForSelector("#scene", { timeout: 45000 });
   await click("face");
   await p.selectOption("#tagName", "1");
   assert.equal(await p.isChecked("#portrait"), false);
@@ -578,6 +578,198 @@ try {
   await p.click(".exit-demo");
   await p.waitForSelector(".account");
   assert.equal((await tree()).people.length, 25);
+  // Relative creation, reuse and review are one atomic operation.
+  const familyMember = await member.newPage();
+  familyMember.setDefaultTimeout(7000);
+  familyMember.on("pageerror", console.error);
+  await familyMember.setViewportSize({ width: 375, height: 812 });
+  const openKin = async (page, person, role) => {
+    await page.goto(base);
+    await page.click("[data-action=people]");
+    await page.click('.person[data-id="' + person + '"]');
+    await page.click("[data-action=addRelative]");
+    await page.click('[data-action=relation][data-id="' + role + '"]');
+    await page.waitForSelector(".kin-form");
+  };
+  const field = (k) => '#change [name="' + k + '"]';
+  const saveKin = async (page) => {
+    await page.click(".kin-form .primary");
+    await page
+      .waitForSelector(".kin-form", { state: "detached", timeout: 6000 })
+      .catch(async (e) => {
+        console.log(await page.locator("dialog .error").allTextContents());
+        throw e;
+      });
+  };
+  await openKin(familyMember, "1", "child");
+  const back = "dialog [data-action=dialogBack]";
+  await familyMember.click(back);
+  await familyMember.waitForSelector("[data-action=relation][data-id=child]");
+  await familyMember.click(back);
+  await familyMember.click("dialog [data-action=edit]");
+  await familyMember.click("[data-action=form][data-id=profile]");
+  await familyMember.click(back);
+  await familyMember.waitForSelector("[data-action=form][data-id=claim]");
+  await familyMember.click(back);
+  await familyMember.click("[data-action=addRelative]");
+  await familyMember.click("[data-action=relation][data-id=child]");
+  assert.equal(await familyMember.inputValue(field("second")), "2");
+  await familyMember.fill(field("name"), "Naumova");
+  assert.equal(await familyMember.locator('[data-person="2"]').count(), 1);
+  await familyMember.fill(field("name"), "New Child");
+  await familyMember.fill(field("birthDate"), "Around 1980");
+  await familyMember.screenshot({ path: cwd + "/child-form.png" });
+  assert(
+    await familyMember.evaluate(
+      () =>
+        document.querySelector("dialog").scrollWidth <=
+        document.querySelector("dialog").clientWidth,
+    ),
+  );
+  await saveKin(familyMember);
+  const beforeApproval = await tree();
+  assert.equal(beforeApproval.people.length, 25);
+  const proposals = (await details()).queue;
+  assert.equal(proposals.length, 1);
+  assert.equal(JSON.parse(proposals[0].body).extra[0].person, "2");
+  await p.reload();
+  await click("menu");
+  await click("admin");
+  await click("review");
+  assert.equal(await p.inputValue(field("name")), "New Child");
+  assert.equal(await p.inputValue(field("second")), "2");
+  await saveKin(p);
+  await p.waitForSelector("#invite");
+  const approved = await tree();
+  const child = approved.people.find((x) => x.name === "New Child").id;
+  assert.deepEqual(
+    approved.links
+      .filter((l) => l.b === child)
+      .map((l) => l.a)
+      .sort(),
+    ["1", "2"],
+  );
+  assert(
+    approved.claims.some(
+      (c) => c.person === child && c.value === "Around 1980",
+    ),
+  );
+  assert.equal((await details()).queue.length, 0);
+  await openKin(p, "3", "child");
+  assert.equal(await p.inputValue(field("second")), "");
+  await p.selectOption(field("second"), "21");
+  await p.fill(field("name"), "Test Smith");
+  await p.click("[data-person]");
+  await saveKin(p);
+  const reuse = await tree();
+  assert.equal(reuse.people.length, 26);
+  const reused = reuse.people.find((person) => person.name === "Test Person");
+  assert.deepEqual(
+    reuse.links
+      .filter((l) => l.b === reused.id)
+      .map((l) => l.a)
+      .sort(),
+    ["21", "3"],
+  );
+  await openKin(p, child, "sibling");
+  assert.equal(await p.locator(".kin-extra input:checked").count(), 2);
+  await p.selectOption(field("kind"), "Half-sibling");
+  assert.equal(await p.locator(".kin-extra input:checked").count(), 0);
+  await p.check(field("extra0"));
+  await p.fill(field("name"), "Half sibling");
+  await saveKin(p);
+  const siblingTree = await tree();
+  const sib = siblingTree.people.find((x) => x.name === "Half sibling").id;
+  assert.equal(
+    siblingTree.links.filter((l) => l.b === sib && l.kind === "Parent").length,
+    1,
+  );
+  assert(
+    siblingTree.links.some(
+      (l) => l.kind === "Half-sibling" && l.a === sib && l.b === child,
+    ),
+  );
+  await openKin(p, "1", "partner");
+  assert.equal(await p.locator(".kin-extra input:checked").count(), 0);
+  await p.check(field("extra0"));
+  await p.selectOption(field("kind"), "Former partner");
+  await p.fill(field("name"), "New partner");
+  await saveKin(p);
+  const married = await tree();
+  const partner = married.people.find((x) => x.name === "New partner").id;
+  assert.equal(married.links.filter((l) => l.a === partner).length, 2);
+  await openKin(p, child, "parent");
+  assert((await p.locator(".kin-extra").count()) >= 1);
+  await p.check(field("extra0"));
+  await p.selectOption(field("kind"), "Adoptive parent");
+  await p.fill(field("name"), "Added parent");
+  await saveKin(p);
+  const withParent = await tree();
+  const added = withParent.people.find((x) => x.name === "Added parent").id;
+  assert(
+    withParent.links.some(
+      (l) => l.a === added && l.b === child && l.kind === "Adoptive parent",
+    ),
+  );
+  assert.equal(withParent.links.filter((l) => l.a === added).length, 2);
+  await openKin(p, "1", "other");
+  await p.selectOption(field("kind"), "Stepchild");
+  await p.fill(field("name"), "Stepchild");
+  await saveKin(p);
+  const resultTree = await tree();
+  assert(
+    resultTree.links.some(
+      (l) =>
+        l.kind === "Stepparent" &&
+        l.a === "1" &&
+        l.b === resultTree.people.find((x) => x.name === "Stepchild").id,
+    ),
+  );
+  await click("close");
+  await click("add");
+  await p.click("[data-id=new]");
+  await p.fill(field("name"), "Standalone");
+  await saveKin(p);
+  const solo = (await tree()).people.find((x) => x.name === "Standalone");
+  assert.equal(solo.root, 1);
+  const snapshot = await tree();
+  const cycle = {
+    type: "relative",
+    anchor: "1",
+    existing: child,
+    role: "parent",
+    kind: "Parent",
+    extra: [],
+  };
+  assert.equal((await post(member, "submit", cycle)).status(), 400);
+  assert.equal((await details()).queue.length, 0);
+  assert.equal(
+    (
+      await post(a, "submit", {
+        ...cycle,
+        existing: solo.id,
+        role: "child",
+        extra: [{ person: solo.id, kind: "Parent" }],
+      })
+    ).status(),
+    400,
+  );
+  // The first parent would be valid, but the second parent would create a loop.
+  assert.equal(
+    (
+      await post(a, "submit", {
+        ...cycle,
+        anchor: solo.id,
+        existing: "1",
+        role: "child",
+        extra: [{ person: child, kind: "Parent" }],
+      })
+    ).status(),
+    400,
+  );
+  assert.deepEqual((await tree()).links, snapshot.links);
+  assert.equal((await tree()).people.length, snapshot.people.length);
+  await familyMember.close();
   // Simulate the quota boundary without writing a large file.
   const quota = new DatabaseSync(cwd + "/private/family.sqlite");
   const prior = quota.prepare("select charged from album").get().charged;

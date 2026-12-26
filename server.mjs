@@ -1,3 +1,4 @@
+import { roles, parentKinds, relativeLinks, relatedChoices } from "./types.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -670,6 +671,83 @@ async function data(path, body, headers, out, site) {
         return (await get(key)).body;
       }
       async function validate(x, stored) {
+        if (x.type === "relative") {
+          const role = str(x.role, 20),
+            anchor = opt(x.anchor, 80),
+            existing = opt(x.existing, 80);
+          check(
+            Object.hasOwn(roles, role) && roles[role].kinds.includes(x.kind),
+            "Choose a relationship.",
+          );
+          check(
+            role === "standalone"
+              ? !anchor && !existing
+              : anchor && person(anchor),
+            "Choose a starting person.",
+          );
+          check(
+            !existing || (existing !== anchor && person(existing)),
+            "Choose a different person.",
+          );
+          const extras = x.extra ?? [];
+          check(Array.isArray(extras) && extras.length <= 500);
+          const allowed = relatedChoices(
+            all("select a,b,kind from links"),
+            anchor,
+            role,
+          );
+          const seen = new Set([anchor, existing]);
+          const extra = extras.map((e) => {
+            const k = str(e.person, 80);
+            check(
+              !seen.has(k) && person(k) && parentKinds.includes(e.kind),
+              "Check the selected relatives.",
+            );
+            check(
+              role === "child" || allowed.some((o) => o.person === k),
+              "Relationships changed. Reopen this form.",
+            );
+            seen.add(k);
+            return { person: k, kind: e.kind };
+          });
+          check(
+            role !== "child" || extra.length <= 1,
+            "Choose one second parent.",
+          );
+          check(
+            role !== "sibling" ||
+              x.kind !== "Half-sibling" ||
+              extra.length <= 1,
+            "Choose at most one shared parent for a half-sibling.",
+          );
+          let profile = null;
+          if (!existing) {
+            const v = x.profile || {};
+            const fields = await validate({
+              ...v,
+              type: "new",
+              person: undefined,
+              status: v.status || "Unknown",
+            });
+            profile = {
+              ...fields,
+              birthDate: opt(v.birthDate, 500),
+              birthplace: opt(v.birthplace, 500),
+              source: opt(v.source, 500),
+            };
+          }
+          return {
+            type: "relative",
+            role,
+            anchor,
+            existing,
+            profile,
+            kind: x.kind,
+            extra,
+            detail: opt(x.detail),
+          };
+        }
+
         const personId = x.person;
         if (x.type !== "new") check(person(personId), "Unknown person");
         const base = { type: x.type, person: personId };
@@ -742,6 +820,86 @@ async function data(path, body, headers, out, site) {
       function apply(x) {
         const k = x.person;
         switch (x.type) {
+          case "relative": {
+            const target = x.existing || id();
+            if (!x.existing) {
+              const p = x.profile;
+              insert("people", {
+                ...p,
+                id: target,
+                root: one("select 1 from people") ? p.root : 1,
+              });
+              for (const [fact, value] of [
+                ["Birth date", p.birthDate],
+                ["Birthplace", p.birthplace],
+              ]) {
+                if (value)
+                  apply({
+                    type: "claim",
+                    person: target,
+                    fact,
+                    value,
+                    source: p.source || "Source not recorded",
+                    confidence: p.source ? "Medium" : "Low",
+                    preferred: true,
+                  });
+              }
+            }
+            const additions = relativeLinks(x, target);
+            let added = 0;
+            for (const l of additions) {
+              const { a, b, kind } = l;
+              if (parentKinds.includes(kind)) {
+                const prior = one(
+                  "select kind from links where a=? and b=? and kind in ('Parent','Adoptive parent','Stepparent')",
+                  a,
+                  b,
+                );
+                if (prior) {
+                  check(
+                    prior.kind === kind,
+                    "A different parent role already exists. Check the selected links.",
+                  );
+                  continue;
+                }
+              } else {
+                const prior = one(
+                  "select kind from links where ((a=? and b=?) or (a=? and b=?)) and kind=?",
+                  a,
+                  b,
+                  b,
+                  a,
+                  kind,
+                );
+                if (prior) continue;
+                if (roles.sibling.kinds.includes(kind))
+                  check(
+                    !one(
+                      "select 1 from links where ((a=? and b=?) or (a=? and b=?)) and kind in ('Sibling','Half-sibling')",
+                      a,
+                      b,
+                      b,
+                      a,
+                    ),
+                    "A sibling relationship already exists.",
+                  );
+                check(
+                  !one(
+                    "with recursive family(a,b) as (select a,b from links where kind in ('Parent','Adoptive parent','Stepparent') union select family.a,l.b from family join links l on l.a=family.b where l.kind in ('Parent','Adoptive parent','Stepparent')) select 1 from family where (a=? and b=?) or (a=? and b=?)",
+                    a,
+                    b,
+                    b,
+                    a,
+                  ),
+                  "An ancestor cannot be a sibling or partner.",
+                );
+              }
+              link({ ...l, id: id() });
+              added++;
+            }
+            check(!x.existing || added, "These people are already linked.");
+            return target;
+          }
           case "new":
             insert("people", {
               ...x,
@@ -799,16 +957,23 @@ async function data(path, body, headers, out, site) {
         check(body.type !== "media", "Upload photographs through Gallery");
         let x = await validate(body);
         if (admin) {
+          const personId = apply(x);
+          audit("Published " + x.type, JSON.stringify({ ...x, personId }));
+          return personId ? { personId } : {};
+        }
+        if (x.type === "relative") {
+          // Exercise all link constraints before queuing. No provisional rows survive.
+          db.exec("SAVEPOINT proposed_relative");
           apply(x);
-          audit("Published " + x.type, JSON.stringify(x));
-        } else
-          run(
-            "insert into proposals(id,sender,body,created) values(?,?,?,?)",
-            id(),
-            session.invitation,
-            JSON.stringify(x),
-            now,
-          );
+          db.exec("ROLLBACK TO proposed_relative; RELEASE proposed_relative");
+        }
+        run(
+          "insert into proposals(id,sender,body,created) values(?,?,?,?)",
+          id(),
+          session.invitation,
+          JSON.stringify(x),
+          now,
+        );
         return {};
       }
       check(admin, "Administrator access required", 403);
