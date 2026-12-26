@@ -874,6 +874,41 @@ async function data(path, body, headers, out, site) {
         );
         return {};
       }
+      if (path === "removeClaim") {
+        const c = one("select * from claims where id=?", str(body.id, 80));
+        const stale = "This fact changed. Refresh the profile and try again.";
+        check(
+          c &&
+            c.person === body.person &&
+            c.fact === body.fact &&
+            c.value === body.value &&
+            c.source === body.source &&
+            c.preferred === body.preferred,
+          stale,
+          409,
+        );
+        const next = c.preferred
+          ? one(
+              "select id from claims where person=? and fact=? and id<>? order by rowid limit 1",
+              c.person,
+              c.fact,
+              c.id,
+            )
+          : null;
+        check((next?.id ?? null) === body.replacement, stale, 409);
+        run("delete from claims where id=?", c.id);
+        if (next) run("update claims set preferred=1 where id=?", next.id);
+        audit(
+          "Removed claim",
+          JSON.stringify({
+            id: c.id,
+            person: c.person,
+            fact: c.fact,
+            replacement: next?.id,
+          }),
+        );
+        return {};
+      }
       if (path === "prefer") {
         let c = one("select * from claims where id=?", body.id);
         check(c);

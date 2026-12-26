@@ -1159,7 +1159,7 @@ function render() {
     "</footer>";
   results();
 }
-function profile(k) {
+function profile(k, openFact = "") {
   current = k;
   const p = P(k);
   function rel(lab, arr) {
@@ -1261,7 +1261,11 @@ function profile(k) {
           let cs = d.claims.filter((c) => c.person === k && c.fact === f);
           return !cs.length
             ? ""
-            : "<details><summary>" +
+            : '<details data-fact="' +
+                h(f) +
+                '"' +
+                (f === openFact ? " open" : "") +
+                "><summary>" +
                 f +
                 "<strong>" +
                 h(C(k, f)) +
@@ -1273,7 +1277,7 @@ function profile(k) {
                 cs
                   .map(
                     (c) =>
-                      "<p>" +
+                      '<div class="fact-row"><div>' +
                       h(c.value) +
                       (c.preferred
                         ? " ✓"
@@ -1284,7 +1288,17 @@ function profile(k) {
                       h(c.source) +
                       " · " +
                       h(c.confidence) +
-                      " confidence</small></p>",
+                      " confidence</small></div>" +
+                      (d.admin
+                        ? icon(
+                            "removeClaim",
+                            "X",
+                            "Remove " + f + " · " + c.value + " · " + c.source,
+                            c.id,
+                            "remove-claim",
+                          )
+                        : "") +
+                      "</div>",
                   )
                   .join("") +
                 "</details>";
@@ -1915,9 +1929,38 @@ document.onclick = (e) => {
           await admin();
         }
         break;
-      case "prefer":
+      case "removeClaim":
+      case "prefer": {
+        const c = d.claims.find((t) => t.id === k);
+        if (!c) return;
+        if (a === "removeClaim") {
+          const next =
+            c.preferred &&
+            d.claims.find(
+              (t) => t.id !== k && t.person === c.person && t.fact === c.fact,
+            );
+          const message =
+            "Remove " +
+            c.fact +
+            " “" +
+            c.value +
+            "” from " +
+            P(c.person).name +
+            "’s profile?" +
+            (c.source ? "\nSource: " + c.source : "") +
+            (next ? "\n\n“" + next.value + "” will become preferred." : "");
+          if (!confirm(message)) return;
+          await api(a, { ...c, replacement: next?.id ?? null });
+        } else await api(a, { id: k });
+        await refresh();
+        profile(c.person, c.fact);
+        dialog
+          .querySelector("details[open]")
+          ?.scrollIntoView({ block: "nearest" });
+        break;
+      }
       case "unlink":
-        if (a === "prefer" || confirm("Remove this relationship?")) {
+        if (confirm("Remove this relationship?")) {
           await api(a, { id: k });
           await refresh();
           profile(current);

@@ -227,6 +227,7 @@ try {
       .value,
     "1933",
   );
+  assert.equal((await post(member, "removeClaim", { id: "1" })).status(), 403);
   assert.ok((await post(p.context(), "revoke", { id: "sample" })).ok());
   assert.equal((await member.request.get(base + "/api/tree")).status(), 401);
   const a = p.context();
@@ -299,6 +300,72 @@ try {
   assert(
     (await details()).audit.some(
       (r) => r.actor === invited.id && r.event === "Published profile",
+    ),
+  );
+  await editorPage.setViewportSize({ width: 390, height: 844 });
+  await editorPage.click("dialog [data-action=close]");
+  await editorPage.click('.person[data-id="1"]');
+  const dates = editorPage.locator('details[data-fact="Birth date"]');
+  await dates.locator("summary").click();
+  const remove = dates.locator(".remove-claim");
+  const count = await remove.count();
+  assert(count >= 3);
+  editorPage.once("dialog", (prompt) => prompt.dismiss());
+  await remove.first().click();
+  assert.equal(await remove.count(), count);
+  const currentDates = (await tree()).claims.filter(
+    (c) => c.person === "1" && c.fact === "Birth date",
+  );
+  const chosen = currentDates.find((c) => c.preferred);
+  const fallback = currentDates.find((c) => !c.preferred);
+  assert.equal(
+    (
+      await post(editor, "removeClaim", { ...chosen, replacement: null })
+    ).status(),
+    409,
+  );
+  editorPage.once("dialog", async (prompt) => {
+    assert(prompt.message().includes(fallback.value));
+    await prompt.accept();
+  });
+  await dates.locator('.remove-claim[data-id="' + chosen.id + '"]').click();
+  await dates
+    .locator(".fact-row")
+    .nth(count - 1)
+    .waitFor({ state: "detached" });
+  assert.equal(
+    await dates.locator("summary strong").innerText(),
+    fallback.value,
+  );
+  assert.equal(await dates.getAttribute("open"), "");
+  editorPage.once("dialog", (prompt) => prompt.accept());
+  await dates
+    .locator(".fact-row")
+    .filter({ has: editorPage.locator("[data-action=prefer]") })
+    .first()
+    .locator(".remove-claim")
+    .click();
+  await dates
+    .locator(".fact-row")
+    .nth(count - 2)
+    .waitFor({ state: "detached" });
+  assert.equal(
+    await dates.locator("summary strong").innerText(),
+    fallback.value,
+  );
+  const job = editorPage.locator('details[data-fact="Occupation"]');
+  await job.locator("summary").click();
+  editorPage.once("dialog", (prompt) => prompt.accept());
+  await job.locator(".remove-claim").click();
+  await job.waitFor({ state: "detached" });
+  assert(
+    !(await tree()).claims.some(
+      (c) => c.person === "1" && c.fact === "Occupation",
+    ),
+  );
+  assert(
+    (await details()).audit.some(
+      (r) => r.actor === invited.id && r.event === "Removed claim",
     ),
   );
   assert.ok((await post(a, "revoke", { id: invited.id })).ok());

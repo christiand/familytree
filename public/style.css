@@ -501,6 +501,29 @@ summary {
   cursor: pointer;
   font-size: 14px;
 }
+.fact-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+}
+.fact-row .plain {
+  margin-left: 8px;
+}
+.icon.remove-claim {
+  color: var(--muted);
+  width: 40px;
+  height: 40px;
+}
+.remove-claim svg {
+  width: 16px;
+  height: 16px;
+}
+.remove-claim:is(:hover, :focus-visible) {
+  color: #982f25;
+  background: #fbeae7;
+}
 summary strong {
   margin-left: 10px;
   font-size: 14px;
