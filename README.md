@@ -1,5 +1,7 @@
 # Our Family
 
+<img src="docs/demo.png" width="245" align="right" alt="Mobile demo showing the fictional Petrov family">
+
 A self-hosted family tree and photo archive designed for phones. Explore either parent's branch, follow ancestors, and keep competing accounts of dates and events with their sources. Search names in English or Cyrillic, including birth names and former surnames.
 
 The **public demo** at `/demo` contains 24 fictional people. The **private tree** starts empty. Its first administrator uses a passkey and gives each relative a revocable invitation. There is no shared password or default invitation.
