@@ -107,7 +107,7 @@ try {
   // Simulate a snapshot created before birth names were introduced.
   const legacy = new DatabaseSync(cwd + "/private/family.sqlite");
   legacy.exec(
-    "ALTER TABLE people DROP COLUMN birthName; ALTER TABLE people DROP COLUMN birthNative; ALTER TABLE people DROP COLUMN formerSurnames; UPDATE people SET aliases='Elena Naumova' WHERE id='2'",
+    "ALTER TABLE invitations DROP COLUMN admin; ALTER TABLE people DROP COLUMN birthName; ALTER TABLE people DROP COLUMN birthNative; ALTER TABLE people DROP COLUMN formerSurnames; UPDATE people SET aliases='Elena Naumova' WHERE id='2'",
   );
   legacy.close();
   await p.reload();
@@ -243,6 +243,71 @@ try {
   );
   const tree = async () =>
     await (await a.request.get(base + "/api/tree")).json();
+  // Issue an admin invitation in the UI, then verify server-side authority.
+  await click("menu");
+  await click("admin");
+  const flag = p.locator("#invite [name=admin]");
+  await flag.waitFor();
+  assert.equal(await flag.isChecked(), false);
+  await p.fill("#invite [name=label]", "Editor");
+  await flag.check();
+  p.once("dialog", (dialog) => dialog.accept());
+  await p.click("#invite button");
+  const editorToken = await p.locator("dialog textarea[readonly]").inputValue();
+  await click("close");
+  const editor = await browser.newContext();
+  const editorPage = await editor.newPage();
+  await editorPage.goto(base);
+  await editorPage.fill("[name=token]", editorToken);
+  await editorPage.click("#login .primary");
+  await editorPage.waitForSelector(".row");
+  assert.equal(
+    (await (await editor.request.get(base + "/api/tree")).json()).admin,
+    true,
+  );
+  await editorPage.click("[data-action=menu]");
+  await editorPage.click("[data-action=admin]");
+  await editorPage.waitForSelector("#import");
+  assert.equal(await editorPage.locator("#invite").count(), 0);
+  const details = async () => (await a.request.get(base + "/api/admin")).json();
+  const invited = (await details()).tokens.find((t) => t.label === "Editor");
+  assert.equal(invited.admin, 1);
+  assert.equal(
+    (await post(editor, "invite", { label: "other", admin: true })).status(),
+    403,
+  );
+  assert.equal(
+    (await post(editor, "revoke", { id: invited.id })).status(),
+    403,
+  );
+  const target = (await tree()).people.find((person) => person.id === "1");
+  assert.ok(
+    (
+      await post(editor, "submit", {
+        ...target,
+        type: "profile",
+        person: target.id,
+        story: "Edited directly",
+      })
+    ).ok(),
+  );
+  assert.equal(
+    (await tree()).people.find((person) => person.id === target.id).story,
+    "Edited directly",
+  );
+  assert.equal((await details()).queue.length, 0);
+  assert(
+    (await details()).audit.some(
+      (r) => r.actor === invited.id && r.event === "Published profile",
+    ),
+  );
+  assert.ok((await post(a, "revoke", { id: invited.id })).ok());
+  assert.equal((await editor.request.get(base + "/api/tree")).status(), 401);
+  assert.equal(
+    (await post(editor, "login", { token: editorToken })).status(),
+    401,
+  );
+  await editor.close();
   // Add a second pair of grandparents in the isolated test database only.
   for (const person of ["11", "12"]) {
     assert.ok(
@@ -359,7 +424,11 @@ try {
   const invitation = await (
     await post(a, "invite", { label: "Household" })
   ).json();
-  assert.ok((await post(member, "login", invitation)).ok());
+  assert.ok((await post(member, "login", { ...invitation, admin: true })).ok());
+  assert.equal(
+    (await (await member.request.get(base + "/api/tree")).json()).admin,
+    false,
+  );
   assert.equal((await post(member, "budget", { limit: 3 })).status(), 403);
   assert.equal(
     (

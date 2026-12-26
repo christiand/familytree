@@ -171,17 +171,27 @@ async function data(path, body, headers, out, site) {
       db.exec("ALTER TABLE passkeys ADD COLUMN rp TEXT");
       run("update passkeys set rp=?", new URL(origin).hostname);
     }
+    if (
+      !one("select 1 from pragma_table_info('invitations') where name='admin'")
+    )
+      db.exec(
+        "alter table invitations add column admin INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0,1))",
+      );
     let session = one(
-      "select s.* from sessions s left join invitations i on i.id=s.invitation where s.hash=? and expires>? and (s.invitation is null or i.revoked=0)",
+      "select s.*,i.admin as invitedAdmin from sessions s left join invitations i on i.id=s.invitation where s.hash=? and expires>? and (s.invitation is null or i.revoked=0)",
       sid,
       now,
     );
-    const admin =
+    const owner =
       !!session &&
       !session.invitation &&
       sessionToken.startsWith("admin.") &&
       site === adminSite;
-    if (session && !session.invitation && !admin) session = null;
+    // Resolve the current invitation on every request, including revocation.
+    if (session && !session.invitation && !owner) session = null;
+    const delegated = session?.invitedAdmin === 1 && !!session.invitation;
+    if (delegated && site !== adminSite) session = null;
+    const admin = owner || (delegated && site === adminSite);
     db.exec(
       "CREATE TABLE IF NOT EXISTS used_enrollments(digest TEXT PRIMARY KEY)",
     );
@@ -238,13 +248,14 @@ async function data(path, body, headers, out, site) {
         event,
         detail,
       );
-    function login(invitation) {
-      const token = invitation ? secret() : "admin." + secret(),
-        seconds = invitation ? 2592000 : 3600;
+    function login(invitation, elevated = false) {
+      const privileged = !invitation || elevated;
+      const token = privileged ? "admin." + secret() : secret(),
+        seconds = privileged ? 3600 : 2592000;
       run("delete from sessions where hash=? or expires<=?", sid, now);
       run(
         "insert into sessions values(?,?,?)",
-        hash(invitation ? token : site + "|" + token),
+        hash(privileged ? site + "|" + token : token),
         invitation,
         now + seconds * 1000,
       );
@@ -261,13 +272,18 @@ async function data(path, body, headers, out, site) {
         );
       if (path === "login") {
         let t = one(
-          "select id from invitations where hash=? and revoked=0",
+          "select id,admin from invitations where hash=? and revoked=0",
           hash(str(body.token)),
         );
         check(t, "Invitation token invalid or revoked", 401);
+        check(
+          !t.admin || site === adminSite,
+          "Use the main site for administrator access.",
+          403,
+        );
         run("update invitations set lastUsed=? where id=?", now, t.id);
         run("insert into audit values(?,?, 'Signed in','')", now, t.id);
-        return login(t.id);
+        return login(t.id, t.admin === 1);
       }
       if (path === "options" || path === "enroll") {
         check(!("setup" in body), "Unsupported request", 403);
@@ -798,21 +814,36 @@ async function data(path, body, headers, out, site) {
       check(admin, "Administrator access required", 403);
       if (path === "admin")
         return {
-          tokens: all("select id,label,lastUsed,revoked from invitations"),
+          owner,
+          tokens: all(
+            "select id,label,lastUsed,revoked,admin from invitations",
+          ),
           queue: all(
             "select p.*,i.label from proposals p join invitations i on p.sender=i.id where state='Pending'",
           ),
           audit: all("select * from audit order by time desc limit 100"),
         };
+      if (path === "invite" || path === "revoke")
+        check(
+          owner,
+          "Sign in with the owner passkey to manage invitations.",
+          403,
+        );
       if (path === "invite") {
-        let token = secret();
+        check(body.admin === undefined || typeof body.admin === "boolean");
+        const token = secret(),
+          elevated = body.admin === true;
         run(
-          "insert into invitations(id,label,hash) values(?,?,?)",
+          "insert into invitations(id,label,hash,admin) values(?,?,?,?)",
           id(),
           str(body.label),
           hash(token),
+          Number(elevated),
         );
-        audit("Issued invitation", body.label);
+        audit(
+          elevated ? "Issued admin invitation" : "Issued invitation",
+          body.label,
+        );
         return { token };
       }
       if (path === "revoke") {

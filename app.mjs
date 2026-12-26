@@ -1469,7 +1469,7 @@ function form(type, x = {}, review = null) {
 }
 async function admin() {
   adminData = await api("admin");
-  let { queue, tokens, audit } = adminData;
+  let { queue, tokens, audit, owner } = adminData;
   modal(
     "Administration",
     btn("storage", "Photo storage", "relative") +
@@ -1489,22 +1489,30 @@ async function admin() {
           ),
         )
         .join("") +
-      "<h3>Invitations</h3>" +
-      tokens
-        .map(
-          (t) =>
-            '<div class="bar"><span>' +
-            h(t.label) +
-            "<small>" +
-            (t.lastUsed ? new Date(t.lastUsed).toLocaleString() : "Unused") +
-            "</small></span>" +
-            (t.revoked ? "Revoked" : btn("revoke", "Revoke", "", t.id)) +
-            "</div>",
-        )
-        .join("") +
-      '<form id="invite">' +
-      input("Person or household", "label", "", true) +
-      '<button>Issue token</button></form><h3>Export and backup</h3><div class="bar">' +
+      (owner
+        ? "<h3>Invitations</h3>" +
+          tokens
+            .map(
+              (t) =>
+                '<div class="bar"><span>' +
+                h(t.label) +
+                "<small>" +
+                (t.admin ? "Admin · " : "Member · ") +
+                (t.lastUsed
+                  ? new Date(t.lastUsed).toLocaleString()
+                  : "Unused") +
+                "</small></span>" +
+                (t.revoked ? "Revoked" : btn("revoke", "Revoke", "", t.id)) +
+                "</div>",
+            )
+            .join("") +
+          '<form id="invite">' +
+          input("Person or household", "label", "", true) +
+          check("Grant admin access", "admin", false) +
+          "<small>Admins publish edits immediately, review suggestions, import and export records, and manage photo storage. Only the passkey owner manages invitations.</small>" +
+          "<button>Issue token</button></form>"
+        : "") +
+      '<h3>Export and backup</h3><div class="bar">' +
       btn("json", "JSON") +
       btn("ged", "GEDCOM") +
       btn("archive", "Full ZIP") +
@@ -1607,9 +1615,21 @@ document.onsubmit = (e) => {
           break;
 
         case "invite": {
+          x.admin = fields.has("admin");
+          if (
+            x.admin &&
+            !confirm(
+              "Grant admin access to " +
+                x.label +
+                "? Anyone with this token can edit the tree without review.",
+            )
+          )
+            return;
           let v = await api("invite", x);
           modal(
-            "Copy this token now",
+            x.admin
+              ? "Copy this admin token now"
+              : "Copy this member token now",
             "<p>It will only be shown once.</p><textarea readonly>" +
               h(v.token) +
               "</textarea>" +
