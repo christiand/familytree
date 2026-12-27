@@ -592,7 +592,7 @@ function familyGroupsFor(id) {
   if (!groups.size) group("", "");
   return [...groups.values()];
 }
-function siblingCards(id) {
+function generationMembers(id) {
   const siblings = new Map();
   for (const parent of uniqueIds(parents(id))) {
     for (const child of kids(parent)) {
@@ -605,8 +605,80 @@ function siblingCards(id) {
   }
   for (const l of [...kin(id, 7, 8), ...kin(id, 7, 8, true)])
     siblings.set(other(l, id), l.kind);
-  return [...siblings].map(([k, role]) => familyCard(k, role));
+  siblings.set(id, "");
+  // Sort known birth years first. Preserve record order for ties and missing dates.
+  const year = (k) =>
+    Number(C(k, "Birth date").match(/\b\d{4}\b/)?.[0] || Infinity);
+  return [...siblings].sort(([a], [b]) => year(a) - year(b));
 }
+
+function generationRow(group, relatives, above, below) {
+  const former = group.label.startsWith("Former");
+  const pair =
+    '<div class="fc-pair' +
+    (former ? " former" : "") +
+    '">' +
+    familyCard(centre, centre === starting ? "You" : "Selected", true) +
+    (group.key ? familyCard(group.key, group.label) : "") +
+    "</div>";
+  const cards = relatives.map(([id, role]) =>
+    id === centre ? pair : familyCard(id, role),
+  );
+  const wire = (side) =>
+    '<svg class="fc-wire ' + side + '" aria-hidden="true"><path/></svg>';
+  return (
+    (above ? wire("up") : "") +
+    rail(
+      cards,
+      "fc-generation",
+      cards.length > 1 ? "Selected family and siblings" : "Selected family",
+    ) +
+    (below ? wire("down") : "")
+  );
+}
+
+// Keep the parent line on the selected portrait and the child line on the pair.
+// Each row owns its observer so leaving the family view releases it.
+customElements.define(
+  "family-generation",
+  class extends HTMLElement {
+    connectedCallback() {
+      const strip = this.querySelector(".fc-generation");
+      const track = strip.firstElementChild;
+      const pair = track.querySelector(".fc-pair");
+      const selected = pair.querySelector(".selected");
+      const up = this.querySelector(".up path"),
+        down = this.querySelector(".down path");
+      const draw = () => {
+        const rect = strip.getBoundingClientRect();
+        const mid = rect.width / 2;
+        const anchor = (el) => {
+          const box = el.getBoundingClientRect();
+          return box.left - rect.left + box.width / 2;
+        };
+        up?.setAttribute("d", `M${mid} 0 V12 H${anchor(selected)} V24`);
+        down?.setAttribute("d", `M${anchor(pair)} 0 V12 H${mid} V24`);
+      };
+      let width;
+      const layout = () => {
+        if (!this.isConnected || width === strip.clientWidth) return;
+        width = strip.clientWidth;
+        // Leave enough space to centre even the first or last sibling.
+        const pad = Math.max(0, (width - pair.offsetWidth) / 2);
+        track.style.paddingInline = pad + "px";
+        strip.scrollLeft = pair.offsetLeft + (pair.offsetWidth - width) / 2;
+        draw();
+      };
+      strip.onscroll = draw;
+      this.observer = new ResizeObserver(layout);
+      this.observer.observe(strip);
+      layout();
+    }
+    disconnectedCallback() {
+      this.observer.disconnect();
+    }
+  },
+);
 function rail(cards, kind, title) {
   if (!cards.length) return "";
   return (
@@ -626,7 +698,7 @@ function familyPage() {
   const up = uniqueIds(parents(centre)).map((id) =>
     familyCard(id, kin(id, 0, 2).find((l) => l.b === centre).kind),
   );
-  const siblings = siblingCards(centre);
+  const siblings = generationMembers(centre);
   const groups = familyGroupsFor(centre);
   const mine = P(starting);
   familyTrail = familyTrail.filter((id) => P(id));
@@ -652,31 +724,24 @@ function familyPage() {
       .map(({ key, children }, i) => {
         const cards = [...children].map(([id, role]) => familyCard(id, role));
         return (
-          '<div class="fc-group' +
+          '<family-generation class="fc-group' +
           (key ? " paired" : "") +
           '">' +
-          (i === 0 && up.length ? '<div class="fc-link"></div>' : "") +
-          '<div class="fc-pair">' +
-          familyCard(centre, centre === starting ? "You" : "Selected", true) +
-          (key ? familyCard(key, groups[i].label) : "") +
-          "</div>" +
-          (cards.length
-            ? '<div class="fc-stem"></div>' + rail(cards, "fc-down", "Children")
-            : "") +
-          "</div>"
+          generationRow(
+            groups[i],
+            i === 0 ? siblings : [[centre, ""]],
+            i === 0 && up.length,
+            cards.length,
+          ) +
+          rail(cards, "fc-down", "Children") +
+          "</family-generation>"
         );
       })
       .join("") +
-    (siblings.length
-      ? "<h2>Siblings <small>" +
-        siblings.length +
-        "</small></h2>" +
-        rail(siblings, "fc-side", "Siblings")
-      : "") +
     (groups.length === 1 &&
     !groups[0].key &&
     !groups[0].children.size &&
-    !siblings.length &&
+    siblings.length === 1 &&
     !up.length
       ? '<p class="empty">No immediate relatives recorded.</p>'
       : "") +

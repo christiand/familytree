@@ -61,7 +61,7 @@ Open it on your own device and save your passkey. After enrollment, sign in from
 
 **Family** opens on the person selected when the owner issued your invitation. If there is no starting person, search for yourself or choose **Just browsing**. From any profile choose **Set as my starting person** to override the default. This choice is saved in this browser per invitation. It never changes access rights. A shared token on a shared browser shares that preference.
 
-Tap a relative to centre the tree on them. Each partner or co-parent appears in a separate group with their children. Swipe across large generations and the siblings row. Roles are relative to the highlighted person. Tap **View profile** for details, **Back** to retrace your steps, or **Return to me** to go home. **List** opens the original expandable branches. Use **People** to find someone, then **Centre tree here** on their profile.
+Tap a relative to centre the tree on them. Each partner or co-parent appears in a separate group with their children. Swipe sideways to see siblings in birth order, with unknown years last. Only the selected person’s partners appear, with dashed outlines for former partners. Roles are relative to the highlighted person. Tap **View profile** for details, **Back** to retrace your steps, or **Return to me** to go home. **List** opens the original expandable branches. Use **People** to find someone, then **Centre tree here** on their profile.
 
 ## Add a relative
 

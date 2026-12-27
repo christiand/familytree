@@ -80,10 +80,37 @@ try {
       .count(),
     1,
   );
-  assert.equal(await p.locator(".fc-side [data-id='5']").count(), 1);
+  const strip = p.locator(".fc-generation").first();
+  assert.deepEqual(
+    await strip
+      .locator(".fc-card")
+      .evaluateAll((nodes) => nodes.map((n) => n.dataset.id)),
+    ["3", "21", "5"],
+  );
+  assert.equal(await p.locator(".fc-generation [data-id='6']").count(), 0);
+  assert.equal(await p.locator(".fc-pair.former [data-id='4']").count(), 1);
+  assert(
+    await strip.evaluate((el) => {
+      const p = el.querySelector(".fc-pair").getBoundingClientRect(),
+        r = el.getBoundingClientRect();
+      return (
+        Math.abs(p.x + p.width / 2 - r.x - r.width / 2) < 2 &&
+        el.scrollWidth > el.clientWidth
+      );
+    }),
+  );
   await shot("pairs");
+  await strip.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await strip.locator('[data-id="5"]').click();
+  await p.waitForSelector('.fc-pair .selected[data-id="5"]');
+  assert.deepEqual(
+    await strip
+      .locator(".fc-card")
+      .evaluateAll((nodes) => nodes.map((n) => n.dataset.id)),
+    ["3", "5", "6"],
+  );
   await click("familyBack");
-  await p.click('.fc-down [data-id="5"]');
+  await p.waitForSelector('.fc-pair .selected[data-id="3"]');
   await click("homeCentre");
   await p.waitForSelector('.selected[data-id="1"]');
   await click("tree");
