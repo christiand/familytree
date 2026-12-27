@@ -1204,18 +1204,73 @@ dialog:has(.kin-form) {
   background: white;
   padding: 12px 0;
   overflow: hidden;
-  animation: revealTree 0.24s ease-out;
 }
-@keyframes revealTree {
+/* Only the tree moves. The toolbar and navigation stay interactive. */
+:root.panning-family {
+  view-transition-name: none;
+}
+.panning-family .fc-body {
+  view-transition-name: family-panel;
+}
+.panning-family::view-transition {
+  pointer-events: none;
+}
+.panning-family::view-transition-group(*),
+.panning-family::view-transition-old(*),
+.panning-family::view-transition-new(*) {
+  animation-duration: 440ms;
+  animation-timing-function: cubic-bezier(0.32, 0, 0.16, 1);
+}
+.panning-family::view-transition-group(family-panel) {
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 20px;
+  background: white;
+}
+.panning-family::view-transition-group(prior-person),
+.panning-family::view-transition-group(prior-person-name) {
+  z-index: 2;
+}
+.panning-family::view-transition-group(next-person),
+.panning-family::view-transition-group(next-person-name) {
+  z-index: 3;
+}
+.panning-family::view-transition-old(family-panel),
+.panning-family::view-transition-new(family-panel) {
+  height: auto;
+  object-fit: contain;
+  object-position: top;
+  mix-blend-mode: normal;
+}
+.panning-family::view-transition-old(family-panel) {
+  animation-name: family-away, family-out;
+  animation-timing-function: cubic-bezier(0.32, 0, 0.16, 1), linear;
+}
+.panning-family::view-transition-new(family-panel) {
+  animation-name: family-arrive, family-in;
+  animation-timing-function: cubic-bezier(0.32, 0, 0.16, 1), linear;
+}
+@keyframes family-away {
+  to {
+    transform: translate(
+      calc(-1 * var(--family-x)),
+      calc(-1 * var(--family-y))
+    );
+  }
+}
+@keyframes family-arrive {
   from {
-    opacity: 0.5;
-    transform: translateY(5px);
+    transform: translate(var(--family-x), var(--family-y));
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .fc-body {
-    animation: none;
-  }
+/* Keep the two tracked people legible while other relationship labels change. */
+@keyframes family-out {
+  0% { opacity: 1; }
+  35%, 100% { opacity: 0; }
+}
+@keyframes family-in {
+  0%, 26% { opacity: 0; }
+  72%, 100% { opacity: 1; }
 }
 .fc-rail {
   overflow-x: auto;

@@ -503,10 +503,101 @@ function setStart(id) {
   }
   centreOn(P(id)?.id || centre || defaultCentre());
 }
-function centreOn(id, remember = true) {
+// Use the actual tapped card, since one person can appear in several groups.
+function visibleRelative(id) {
+  return [...document.querySelectorAll(".family-map .fc-card")].find((card) => {
+    if (card.dataset.id !== id) return false;
+    const a = card.querySelector(".avatar").getBoundingClientRect();
+    const row = card.closest(".fc-rail").getBoundingClientRect();
+    return (
+      a.left >= row.left - 1 &&
+      a.right <= row.right + 1 &&
+      a.bottom > 0 &&
+      a.top < innerHeight
+    );
+  });
+}
+function markRelative(card, name) {
+  if (!card) return;
+  card.querySelector(".avatar").style.viewTransitionName = name;
+  card.querySelector(".fc-name").style.viewTransitionName = name + "-name";
+}
+let familyMotion;
+function panFamily(source, previous) {
+  const root = document.documentElement;
+  const from = source?.querySelector(".avatar").getBoundingClientRect();
+  const moving =
+    from && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const keyboard = document.activeElement?.matches(":focus-visible");
+  function update() {
+    results();
+    const card = $(".fc-pair .selected");
+    if (!card) return;
+    const bounds = card.getBoundingClientRect();
+    if (bounds.top < 10 || bounds.bottom > innerHeight - 10)
+      window.scrollBy(
+        0,
+        bounds.top + Math.min(bounds.height, innerHeight) / 2 - innerHeight / 2,
+      );
+    if (keyboard) card.focus({ preventScroll: true });
+    if (!moving) return;
+    const dest = card.querySelector(".avatar").getBoundingClientRect();
+    const dx = from.x + from.width / 2 - dest.x - dest.width / 2;
+    const dy = from.y + from.height / 2 - dest.y - dest.height / 2;
+    if (!document.startViewTransition) {
+      $(".fc-body").animate(
+        [
+          { transform: "translate(" + dx + "px," + dy + "px)", opacity: 0.6 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 360, easing: "ease-out" },
+      );
+      return;
+    }
+    root.style.setProperty("--family-x", dx + "px");
+    root.style.setProperty("--family-y", dy + "px");
+    markRelative(card, "next-person");
+    markRelative(visibleRelative(previous), "prior-person");
+  }
+  if (!moving || !document.startViewTransition) return update();
+  root.classList.add("panning-family");
+  markRelative(source, "next-person");
+  markRelative(visibleRelative(previous), "prior-person");
+  const transition = document.startViewTransition(update);
+  familyMotion = transition;
+  transition.ready.catch(() => {
+    /* A second navigation can skip the animation. */
+  });
+  const clear = () => {
+    if (familyMotion !== transition) return;
+    familyMotion = null;
+    root.classList.remove("panning-family");
+    root.style.removeProperty("--family-x");
+    root.style.removeProperty("--family-y");
+    for (const node of document.querySelectorAll(
+      ".fc-card .avatar, .fc-card .fc-name",
+    ))
+      node.style.removeProperty("view-transition-name");
+  };
+  transition.finished.then(clear, clear);
+  return transition.updateCallbackDone;
+}
+async function centreOn(id, remember = true, tapped) {
   if (!P(id)) return;
+  if (familyMotion) {
+    familyMotion.skipTransition();
+    await familyMotion.finished;
+  }
+  const previous = centre;
+  const inTree =
+    view === "family" && !dialog.open && $(".family-map") && starting;
+  const source =
+    tapped?.isConnected && tapped.matches(".fc-card")
+      ? tapped
+      : visibleRelative(id);
   if (remember && P(centre) && centre !== id) familyTrail.push(centre);
   centre = id;
+  if (inTree && previous !== id) return panFamily(source, previous);
   query = "";
   view = "family";
   branchRoot = null;
@@ -2616,7 +2707,7 @@ document.onclick = (e) => {
         return;
       }
       case "centre":
-        return centreOn(k);
+        return centreOn(k, true, el);
       case "homeCentre":
         return centreOn(starting);
       case "familyBack":

@@ -70,7 +70,16 @@ try {
   await p.waitForSelector(".demo-label");
   await p.waitForSelector(".fc-card.selected");
   await shot("demo");
+  const toolbar = await p.locator(".fc-switch").elementHandle();
+  const settled = () =>
+    p.waitForFunction(
+      () => !document.documentElement.classList.contains("panning-family"),
+    );
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   await p.click('.fc-down [data-id="3"]');
+  await p.waitForSelector(".fc-pair.former");
+  assert(await toolbar.evaluate((el) => el.isConnected));
+  await settled();
   assert.equal(await p.locator(".fc-group").count(), 2);
   assert.equal(
     await p
@@ -109,10 +118,14 @@ try {
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.id)),
     ["3", "5", "6"],
   );
+  await settled();
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await click("familyBack");
+  assert.equal(await p.locator(".panning-family").count(), 0);
   await p.waitForSelector('.fc-pair .selected[data-id="3"]');
   await click("homeCentre");
   await p.waitForSelector('.selected[data-id="1"]');
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   await click("tree");
   assert.match(await p.locator(".coparent").first().innerText(), /née Naumova/);
   for (const q of [
