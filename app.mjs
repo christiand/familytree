@@ -284,6 +284,19 @@ const partners = (k) => [...kin(k, 3, 6), ...kin(k, 3, 6, true)];
 const other = (l, k) => (l.a === k ? l.b : l.a);
 const media = (k) =>
   d.media.filter((m) => d.tags.some((t) => t.person === k && t.media === m.id));
+// Reuse the locally generated illustrations without a request per portrait.
+const illustrations = new Map();
+function illustration(index) {
+  const key = Number(index);
+  if (!illustrations.has(key)) {
+    const svg = FAMILY_ILLUSTRATIONS[key] || FAMILY_ILLUSTRATIONS[1];
+    illustrations.set(
+      key,
+      URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })),
+    );
+  }
+  return illustrations.get(key);
+}
 function avatar(p) {
   const record = d.portraits?.find((t) => t.person === p.id);
   if (record) {
@@ -297,7 +310,7 @@ function avatar(p) {
     .at(-1);
   return m || p.avatar
     ? '<img alt="" class="avatar" src="' +
-        (m ? "/api/file/" + m.id : "/a" + p.avatar + ".svg") +
+        (m ? "/api/file/" + m.id : illustration(p.avatar)) +
         '">'
     : '<span class="avatar">' + h(p.name[0]) + "</span>";
 }

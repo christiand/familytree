@@ -3,18 +3,19 @@ import { chromium } from "playwright-core";
 import { readFileSync, mkdtempSync, cpSync, symlinkSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import {layout} from "./atlas.mjs";
+import { layout } from "./atlas.mjs";
 import { sample } from "./seed.mjs";
 import { parseGed, exportGed } from "./ged.mjs";
 // Exercise a wider tree and an isolated record without using private records.
-const synthetic=Array.from({length:200},(_,i)=>({id:String(i)}));
-const edges=synthetic.slice(2,-1).flatMap(({id},i)=>{
-  const a=2*Math.floor(i/6);
-  return [a,a+1].map(x=>({a:String(x),b:id,kind:"Parent"}));
+const synthetic = Array.from({ length: 200 }, (_, i) => ({ id: String(i) }));
+const edges = synthetic.slice(2, -1).flatMap(({ id }, i) => {
+  const a = 2 * Math.floor(i / 6);
+  return [a, a + 1].map((x) => ({ a: String(x), b: id, kind: "Parent" }));
 });
-const graph=layout(synthetic,edges);
-assert.equal(new Set(graph.all.map(n=>[n.x,n.y].join(","))).size,200);
-for(const {a,b} of edges)assert(graph.nodes.get(a).y<graph.nodes.get(b).y);
+const graph = layout(synthetic, edges);
+assert.equal(new Set(graph.all.map((n) => [n.x, n.y].join(","))).size, 200);
+for (const { a, b } of edges)
+  assert(graph.nodes.get(a).y < graph.nodes.get(b).y);
 const restored = parseGed(exportGed(sample())).people;
 assert.equal(restored.length, 24);
 assert.equal(restored[1].birthNative, "Елена Наумова");
@@ -81,6 +82,11 @@ try {
   await p.waitForSelector(".pin.current");
   await p.emulateMedia({ reducedMotion: "reduce" });
   await shot("atlas");
+  await p.waitForFunction(() =>
+    [...document.querySelectorAll(".pin img")].every(
+      (img) => img.naturalWidth > 0 && img.src.startsWith("blob:"),
+    ),
+  );
   assert.equal(await p.locator(".pin").count(), 24);
   const coords = () =>
     p.locator(".pin").evaluateAll((els) => els.map((n) => n.style.cssText));

@@ -23,6 +23,7 @@ let tops =
   "sides bun shortWaved straight01 bob shortFlat shortCurly longButNotTooLong theCaesar straightAndStrand curvy shortRound theCaesarAndSidePart miaWallace frizzle bob shortWaved sides bun shortFlat curly shortRound straight02 bun".split(
     " ",
   );
+const illustrations = {};
 tops.forEach((top, i) => {
   const old = [0, 1, 10, 11, 12, 13, 17, 18].includes(i);
   let svg = createAvatar(style, {
@@ -44,11 +45,13 @@ tops.forEach((top, i) => {
     eyebrows: ["defaultNatural"],
     mouth: ["smile"],
   }).toString();
+  illustrations[i + 1] = svg;
   writeFileSync("public/a" + (i + 1) + ".svg", svg);
 });
 await build({
   entryPoints: ["app.mjs"],
   bundle: true,
+  define: { FAMILY_ILLUSTRATIONS: JSON.stringify(illustrations) },
   external: ["/detector.js"],
   minify: true,
   outfile: "public/app.js",
