@@ -3,8 +3,18 @@ import { chromium } from "playwright-core";
 import { readFileSync, mkdtempSync, cpSync, symlinkSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import {layout} from "./atlas.mjs";
 import { sample } from "./seed.mjs";
 import { parseGed, exportGed } from "./ged.mjs";
+// Exercise a wider tree and an isolated record without using private records.
+const synthetic=Array.from({length:200},(_,i)=>({id:String(i)}));
+const edges=synthetic.slice(2,-1).flatMap(({id},i)=>{
+  const a=2*Math.floor(i/6);
+  return [a,a+1].map(x=>({a:String(x),b:id,kind:"Parent"}));
+});
+const graph=layout(synthetic,edges);
+assert.equal(new Set(graph.all.map(n=>[n.x,n.y].join(","))).size,200);
+for(const {a,b} of edges)assert(graph.nodes.get(a).y<graph.nodes.get(b).y);
 const restored = parseGed(exportGed(sample())).people;
 assert.equal(restored.length, 24);
 assert.equal(restored[1].birthNative, "Елена Наумова");
@@ -68,7 +78,50 @@ try {
   });
   await p.click('a[href="/demo"]');
   await p.waitForSelector(".demo-label");
-  await p.waitForSelector(".fc-card.selected");
+  await p.waitForSelector(".pin.current");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await shot("atlas");
+  assert.equal(await p.locator(".pin").count(), 24);
+  const coords = () =>
+    p.locator(".pin").evaluateAll((els) => els.map((n) => n.style.cssText));
+  const positions = await coords();
+  assert.equal(new Set(positions).size, 24);
+  const camera = () => p.locator(".world").evaluate((el) => el.style.transform);
+  const initialCamera = await camera();
+  const action = (key) => p.click('[data-map="' + key + '"]');
+  await action("fit");
+  assert.notEqual(await camera(), initialCamera);
+  await shot("overview");
+  await action("back");
+  assert.equal(await camera(), initialCamera);
+  await p.fill("[type=search]", "Stefan Petrov");
+  await p.click("#mapMatches .person");
+  await p.waitForSelector(".map-sheet:not([hidden])");
+  assert.match(await p.locator(".map-sheet").innerText(), /Stefan Petrov/);
+  await action("route");
+  await p.waitForSelector(".map-path");
+  assert.match(await p.locator(".map-path").innerText(), /Aleksandar/);
+  await action("profile");
+  await p.waitForSelector(".bio");
+  await p.keyboard.press("Escape");
+  await action("close");
+  await action("home");
+  assert.equal(await camera(), initialCamera);
+  await action("expandMap");
+  await p.waitForSelector(".expanded-map");
+  await action("expandMap");
+  assert.deepEqual(await coords(), positions);
+  const box = await p.locator(".viewport").boundingBox();
+  const beforeDrag = await camera();
+  await p.mouse.move(box.x + 32, box.y + 180);
+  await p.mouse.down();
+  await p.mouse.move(box.x + 95, box.y + 200, { steps: 5 });
+  await p.mouse.up();
+  assert.notEqual(await camera(), beforeDrag);
+  await action("back");
+  assert.equal(await camera(), beforeDrag);
+  await p.click(".fc-switch [data-action=family]");
+
   await shot("demo");
   const toolbar = await p.locator(".fc-switch").elementHandle();
   const settled = () =>
@@ -153,7 +206,7 @@ try {
   await p.click("dialog .ancestors");
   assert.equal(await p.locator(".person").count(), 3);
   await p.reload();
-  await p.waitForSelector(".fc-card.selected");
+  await p.waitForSelector(".pin.current");
   assert.deepEqual(requests, []);
   await p.click(".exit-demo");
   await p.waitForSelector("#login");
@@ -162,7 +215,7 @@ try {
   await p.click("#login .primary");
   await p.fill("#startSearch", "Александар");
   await p.click("#startOptions [data-id='1']");
-  await p.waitForSelector(".fc-card.selected");
+  await p.waitForSelector(".pin.current");
   await shot("tree");
   // Simulate a snapshot created before birth names were introduced.
   const legacy = new DatabaseSync(cwd + "/private/family.sqlite");
@@ -256,7 +309,7 @@ try {
   assert.equal((await authPost("enroll", { token: setupCode })).status(), 200);
   await p.click("#registration .primary");
   await p.click('[data-id="@browse"]');
-  await p.waitForSelector(".fc-card.selected");
+  await p.waitForSelector(".pin.current");
   await click("menu");
   await click("admin");
   await click("review");
@@ -268,7 +321,7 @@ try {
   await p.waitForSelector("#login");
   await click("pass");
 
-  await p.waitForSelector(".fc-card.selected");
+  await p.waitForSelector(".pin.current");
   assert.equal((await authPost("enroll", { token: setupCode })).status(), 403);
   const closed = await browser.newPage();
   await closed.goto(base + "/admin-setup");
@@ -324,7 +377,9 @@ try {
   await editorPage.goto(base);
   await editorPage.fill("[name=token]", editorToken);
   await editorPage.click("#login .primary");
-  await editorPage.waitForSelector('.fc-card.selected[data-id="1"]');
+  await editorPage.waitForSelector(
+    '.pin.current[aria-label="Aleksandar Petrov"]',
+  );
   await editorPage.click("[data-action=tree]");
   assert.equal(
     (await (await editor.request.get(base + "/api/tree")).json()).admin,

@@ -1,3 +1,4 @@
+import { mountAtlas } from "./atlas.mjs";
 import demoFamily from "./demo.json";
 const demo = ["/demo", "/demo/"].includes(location.pathname);
 if (demo) document.title = "Family tree demo · Our Family";
@@ -15,6 +16,10 @@ import {
   facts,
 } from "./types.mjs";
 import {
+  Minus,
+  Maximize,
+  Minimize,
+  House,
   TreePine,
   Network,
   Users,
@@ -48,6 +53,10 @@ import {
   ArrowLeft,
 } from "lucide";
 const icons = {
+  Minus,
+  Maximize,
+  Minimize,
+  House,
   TreePine,
   Network,
   Users,
@@ -215,6 +224,8 @@ async function api(path, data) {
   return v;
 }
 function login() {
+  disposeAtlas();
+  mapState = null;
   d = null;
   dialog.close();
   dialog.innerHTML = "";
@@ -475,6 +486,8 @@ let centre,
   familyTrail = [];
 const uniqueIds = (values) => [...new Set(values)].filter((id) => P(id));
 function startFamily() {
+  disposeAtlas();
+  mapState = null;
   familyTrail = [];
   preference = "family.start." + (demo ? "demo" : d.preferenceKey);
   let saved;
@@ -500,6 +513,13 @@ function setStart(id) {
     localStorage.setItem(preference, id);
   } catch {
     toast("Starting point saved for this visit only.");
+  }
+  if (view === "atlas") {
+    centre = P(id)?.id || centre || defaultCentre();
+    dialog.close();
+    if (atlas) atlas.focus(centre);
+    else results();
+    return;
   }
   centreOn(P(id)?.id || centre || defaultCentre());
 }
@@ -840,7 +860,67 @@ function familyPage() {
   );
 }
 
+let atlas, mapState;
+function disposeAtlas() {
+  if (atlas) {
+    mapState = atlas.snapshot();
+    atlas.destroy();
+    atlas = null;
+  }
+}
+function searchAtlas(text) {
+  const matches = $("#mapMatches");
+  matches.hidden = !text.trim();
+  matches.innerHTML = matches.hidden
+    ? ""
+    : matchPeople(text)
+        .map(
+          (p) =>
+            '<div class="map-result">' +
+            btn(
+              "locate",
+              avatar(p) +
+                "<span>" +
+                h(p.name) +
+                "<small>" +
+                years(p) +
+                "</small></span>",
+              "person",
+              p.id,
+            ) +
+            btn("profile", "Profile", "plain", p.id) +
+            "</div>",
+        )
+        .join("") || "<p>No matching names</p>";
+}
 function results() {
+  disposeAtlas();
+  if (view === "atlas" && d.people.length) {
+    $("#expand").hidden = true;
+    if (!starting && d.people.length > 1) {
+      $("#results").innerHTML = pickStart();
+      return;
+    }
+    if (!P(centre)) centre = defaultCentre();
+    $("#results").innerHTML =
+      '<div id="atlasHost"></div><div id="mapMatches" hidden></div>';
+    atlas = mountAtlas($("#atlasHost"), {
+      data: d,
+      focus: centre,
+      home: starting,
+      avatar,
+      h,
+      years,
+      icon: I,
+      profile,
+      state: mapState,
+      choose: () => modal("Starting person", pickStart()),
+      onSelect: (id) => (centre = id),
+    });
+    searchAtlas(query);
+    return;
+  }
+
   let q = query.toLowerCase().trim();
   let list = d.people.filter((p) =>
     [
@@ -1460,7 +1540,7 @@ async function refresh() {
     first ||
     preference !== "family.start." + (demo ? "demo" : d.preferenceKey)
   ) {
-    view = "family";
+    view = "atlas";
     startFamily();
     expanded = new Set([roots()[0]?.id]);
     first = false;
@@ -1468,13 +1548,14 @@ async function refresh() {
   render();
 }
 function render() {
-  main.className = "";
+  disposeAtlas();
+  main.className = view === "atlas" ? "atlas-page" : "";
   header.innerHTML =
     '<div class="wrap">' +
-    btn("family", logo, "home") +
+    btn("atlas", logo, "home") +
     "<nav>" +
     [
-      ["family", "Network", "Family"],
+      ["atlas", "Network", "Tree"],
       ["people", "Users", "People"],
       ...(demo ? [] : [["gallery", "Images", "Gallery"]]),
     ]
@@ -1482,7 +1563,10 @@ function render() {
         btn(
           v,
           I(n) + t,
-          view === v || (v === "family" && view === "tree") ? "active" : "",
+          view === v ||
+            (v === "atlas" && (view === "tree" || view === "family"))
+            ? "active"
+            : "",
         ),
       )
       .join("") +
@@ -1505,16 +1589,17 @@ function render() {
     gallery: "Gallery",
   }[view];
   main.innerHTML =
-    (view === "family" || view === "tree"
+    (view === "atlas" || view === "family" || view === "tree"
       ? '<div class="fc-switch">' +
         '<div role="group" aria-label="Tree layout">' +
+        btn("atlas", "Tree", view === "atlas" ? "chosen" : "") +
         btn("family", "Family", view === "family" ? "chosen" : "") +
         btn("tree", "List", view === "tree" ? "chosen" : "") +
         "</div>" +
         (demo ? '<span class="demo-label">Demo</span>' : "") +
         "</div>"
       : "") +
-    (view === "family"
+    (view === "family" || view === "atlas"
       ? ""
       : '<div class="hero"><h1>' +
         title +
@@ -2491,6 +2576,12 @@ document.oninput = (e) => {
   }
   if (e.target.type === "search") {
     query = e.target.value;
+    if (atlas) return searchAtlas(query);
+    if (view === "atlas" && $("#startSearch")) {
+      $("#startSearch").value = query;
+      $("#startOptions").innerHTML = startOptions(query);
+      return;
+    }
     results();
   }
 };
@@ -2706,7 +2797,29 @@ document.onclick = (e) => {
         }
         return;
       }
+      case "locate":
       case "centre":
+        if (a === "centre" && view !== "family" && view !== "atlas") {
+          dialog.close();
+          view = "atlas";
+          query = "";
+          branchRoot = null;
+          ascending = false;
+          centre = k;
+          mapState = null;
+          if (!starting) starting = "@browse";
+          render();
+          window.scrollTo(0, 0);
+          return;
+        }
+        if (view === "atlas" && atlas) {
+          dialog.close();
+          const input = $(".search input");
+          input.value = query = "";
+          input.blur();
+          searchAtlas("");
+          return atlas.focus(k);
+        }
         return centreOn(k, true, el);
       case "homeCentre":
         return centreOn(starting);
@@ -2717,8 +2830,9 @@ document.onclick = (e) => {
         return;
       case "setStart":
         return setStart(k);
+      case "atlas":
       case "family":
-        view = "family";
+        view = a;
         branchRoot = null;
         ascending = false;
         query = "";
