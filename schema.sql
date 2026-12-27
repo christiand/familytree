@@ -5,7 +5,7 @@ CREATE TABLE claims(id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people,
 CREATE UNIQUE INDEX preferred ON claims(person,fact) WHERE preferred=1;
 CREATE TABLE media(id TEXT PRIMARY KEY,title TEXT,mime TEXT,portrait INTEGER);
 CREATE TABLE tags(media TEXT REFERENCES media, person TEXT REFERENCES people,PRIMARY KEY(media,person));
-CREATE TABLE invitations(id TEXT PRIMARY KEY,label TEXT,hash TEXT UNIQUE, revoked INTEGER DEFAULT 0, lastUsed INTEGER, admin INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0,1)));
+CREATE TABLE invitations(id TEXT PRIMARY KEY,label TEXT,hash TEXT UNIQUE, revoked INTEGER DEFAULT 0, lastUsed INTEGER, startPerson TEXT REFERENCES people(id) ON DELETE SET NULL, admin INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0,1)));
 CREATE TABLE sessions(hash TEXT PRIMARY KEY, invitation TEXT REFERENCES invitations,expires INTEGER);
 CREATE TABLE passkeys(id TEXT PRIMARY KEY, key TEXT,counter INTEGER);
 CREATE TABLE challenges(hash TEXT PRIMARY KEY,challenge TEXT,setup INTEGER,expires INTEGER);

@@ -136,7 +136,7 @@ const h = (v) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 let d,
-  view = "tree",
+  view = "family",
   ascending = false,
   branchRoot = null,
   expanded = new Set(),
@@ -221,7 +221,7 @@ function login() {
   header.innerHTML = "";
   first = true;
   query = "";
-  view = "tree";
+  view = "family";
   ascending = false;
   branchRoot = null;
 
@@ -469,6 +469,221 @@ function row(p, tree = true, depth = 0, role = "") {
     "</div>"
   );
 }
+let centre,
+  starting,
+  preference,
+  familyTrail = [];
+const uniqueIds = (values) => [...new Set(values)].filter((id) => P(id));
+function startFamily() {
+  familyTrail = [];
+  preference = "family.start." + (demo ? "demo" : d.preferenceKey);
+  let saved;
+  try {
+    saved = localStorage.getItem(preference);
+  } catch {}
+  starting =
+    P(saved)?.id ||
+    (saved === "@browse" ? saved : demo ? "1" : P(d.startPerson)?.id);
+  centre = P(starting)?.id || defaultCentre();
+}
+function defaultCentre() {
+  // Prefer a connected generation rather than an unfamiliar root.
+  return (
+    d.people.find((p) => parents(p.id).length && kids(p.id).length)?.id ||
+    roots()[0]?.id ||
+    d.people[0]?.id
+  );
+}
+function setStart(id) {
+  starting = id;
+  try {
+    localStorage.setItem(preference, id);
+  } catch {
+    toast("Starting point saved for this visit only.");
+  }
+  centreOn(P(id)?.id || centre || defaultCentre());
+}
+function centreOn(id, remember = true) {
+  if (!P(id)) return;
+  if (remember && P(centre) && centre !== id) familyTrail.push(centre);
+  centre = id;
+  query = "";
+  view = "family";
+  branchRoot = null;
+  ascending = false;
+  dialog.close();
+  render();
+  window.scrollTo(0, 0);
+}
+function startOptions(text) {
+  return (
+    (text.trim()
+      ? matchPeople(text)
+      : [...d.people].sort((a, b) => a.name.localeCompare(b.name))
+    )
+      .map((p) =>
+        btn(
+          "setStart",
+          avatar(p) +
+            "<span>" +
+            h(p.name) +
+            "<small>" +
+            h(p.native || "") +
+            " " +
+            years(p) +
+            "</small></span>",
+          "relative",
+          p.id,
+        ),
+      )
+      .join("") || "<p>No matching names</p>"
+  );
+}
+function pickStart() {
+  return (
+    '<section class="start-picker"><h2>Who are you in the family?</h2><p>Choose where your tree opens on this device. You can change it from any profile.</p>' +
+    btn("setStart", "Just browsing", "plain", "@browse") +
+    '<input id="startSearch" type="text" aria-label="Find your name" placeholder="Find your name" autocomplete="off"><div id="startOptions">' +
+    startOptions("") +
+    "</div></section>"
+  );
+}
+function familyCard(id, role, selected = false) {
+  const person = P(id);
+  return btn(
+    selected ? "profile" : "centre",
+    avatar(person) +
+      '<span class="fc-name">' +
+      h(person.name) +
+      '</span><span class="fc-role">' +
+      h(role) +
+      '</span><span class="fc-years">' +
+      years(person) +
+      "</span>" +
+      (selected ? '<span class="fc-profile">View profile</span>' : ""),
+    "fc-card" + (selected ? " selected" : ""),
+    id,
+  );
+}
+function familyGroupsFor(id) {
+  const groups = new Map();
+  function group(key, label) {
+    if (!groups.has(key)) groups.set(key, { key, label, children: new Map() });
+    return groups.get(key);
+  }
+  const priority = ["Spouse", "Partner", "Divorced", "Former partner"];
+  for (const link of partners(id).sort(
+    (a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind),
+  )) {
+    group(
+      other(link, id),
+      link.kind === "Divorced" ? "Former spouse" : link.kind,
+    );
+  }
+  for (const link of kin(id, 0, 2)) {
+    const others = uniqueIds(parents(link.b)).filter((k) => k !== id);
+    for (const key of others.length ? others : [""]) {
+      group(key, key ? "Co-parent" : "No other parent recorded").children.set(
+        link.b,
+        ["Child", "Adopted child", "Stepchild"][types.indexOf(link.kind)],
+      );
+    }
+  }
+  if (!groups.size) group("", "");
+  return [...groups.values()];
+}
+function siblingCards(id) {
+  const siblings = new Map();
+  for (const parent of uniqueIds(parents(id))) {
+    for (const child of kids(parent)) {
+      if (child === id) continue;
+      const kind = (k) => kin(parent, 0, 2).find((l) => l.b === k)?.kind;
+      const step = [kind(id), kind(child)].includes("Stepparent");
+      if (!step || !siblings.has(child))
+        siblings.set(child, step ? "Stepsibling" : "Sibling");
+    }
+  }
+  for (const l of [...kin(id, 7, 8), ...kin(id, 7, 8, true)])
+    siblings.set(other(l, id), l.kind);
+  return [...siblings].map(([k, role]) => familyCard(k, role));
+}
+function rail(cards, kind, title) {
+  if (!cards.length) return "";
+  return (
+    '<div class="fc-rail ' +
+    kind +
+    '" aria-label="' +
+    title +
+    '" role="group" tabindex="0"><div class="fc-track">' +
+    cards.join("") +
+    "</div></div>"
+  );
+}
+function familyPage() {
+  if (!d.people.length) return '<p class="empty">Add a person to begin.</p>';
+  if (!starting && d.people.length > 1) return pickStart();
+  if (!P(centre)) centre = defaultCentre();
+  const up = uniqueIds(parents(centre)).map((id) =>
+    familyCard(id, kin(id, 0, 2).find((l) => l.b === centre).kind),
+  );
+  const siblings = siblingCards(centre);
+  const groups = familyGroupsFor(centre);
+  const mine = P(starting);
+  familyTrail = familyTrail.filter((id) => P(id));
+  return (
+    '<section class="family-map" aria-label="Family of ' +
+    h(P(centre).name) +
+    '">' +
+    '<div class="fc-nav">' +
+    (familyTrail.length
+      ? btn("familyBack", I("ArrowLeft") + "Back", "plain")
+      : "") +
+    (mine && mine.id !== centre
+      ? btn("homeCentre", "Return to me", "plain")
+      : btn(
+          "pickCentre",
+          mine ? "Change starting person" : "Choose starting person",
+          "plain",
+        )) +
+    "</div>" +
+    '<div class="fc-body">' +
+    rail(up, "fc-up", "Parents") +
+    groups
+      .map(({ key, children }, i) => {
+        const cards = [...children].map(([id, role]) => familyCard(id, role));
+        return (
+          '<div class="fc-group' +
+          (key ? " paired" : "") +
+          '">' +
+          (i === 0 && up.length ? '<div class="fc-link"></div>' : "") +
+          '<div class="fc-pair">' +
+          familyCard(centre, centre === starting ? "You" : "Selected", true) +
+          (key ? familyCard(key, groups[i].label) : "") +
+          "</div>" +
+          (cards.length
+            ? '<div class="fc-stem"></div>' + rail(cards, "fc-down", "Children")
+            : "") +
+          "</div>"
+        );
+      })
+      .join("") +
+    (siblings.length
+      ? "<h2>Siblings <small>" +
+        siblings.length +
+        "</small></h2>" +
+        rail(siblings, "fc-side", "Siblings")
+      : "") +
+    (groups.length === 1 &&
+    !groups[0].key &&
+    !groups[0].children.size &&
+    !siblings.length &&
+    !up.length
+      ? '<p class="empty">No immediate relatives recorded.</p>'
+      : "") +
+    "</div></section>"
+  );
+}
+
 function results() {
   let q = query.toLowerCase().trim();
   let list = d.people.filter((p) =>
@@ -483,20 +698,22 @@ function results() {
   );
   let tree = view === "tree" && !q;
   $("#results").innerHTML =
-    view !== "gallery" && !d.people.length
-      ? '<div class="empty"><h2>Start your family tree</h2><p>Add your first person or ask the administrator to import a tree.</p>' +
-        btn("form", "Add first person", "primary", "new") +
-        "</div>"
-      : view === "gallery"
-        ? galleryPage()
-        : tree
-          ? (branchRoot && P(branchRoot) ? [P(branchRoot)] : roots())
-              .map((p) => row(p))
-              .join("")
-          : list
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((p) => row(p, false))
-              .join("") || '<p class="empty">No matching names</p>';
+    view === "family" && !q && d.people.length
+      ? familyPage()
+      : view !== "gallery" && !d.people.length
+        ? '<div class="empty"><h2>Start your family tree</h2><p>Add your first person or ask the administrator to import a tree.</p>' +
+          btn("form", "Add first person", "primary", "new") +
+          "</div>"
+        : view === "gallery"
+          ? galleryPage()
+          : tree
+            ? (branchRoot && P(branchRoot) ? [P(branchRoot)] : roots())
+                .map((p) => row(p))
+                .join("")
+            : list
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((p) => row(p, false))
+                .join("") || '<p class="empty">No matching names</p>';
   if (view === "gallery" && d.admin) execute(() => usage());
   if ($("#expand")) $("#expand").hidden = !tree;
 }
@@ -1083,7 +1300,12 @@ function gallery(items) {
 }
 async function refresh() {
   d = demo ? demoFamily : await api("tree");
-  if (first) {
+  if (
+    first ||
+    preference !== "family.start." + (demo ? "demo" : d.preferenceKey)
+  ) {
+    view = "family";
+    startFamily();
     expanded = new Set([roots()[0]?.id]);
     first = false;
   }
@@ -1093,14 +1315,20 @@ function render() {
   main.className = "";
   header.innerHTML =
     '<div class="wrap">' +
-    btn("tree", logo, "home") +
+    btn("family", logo, "home") +
     "<nav>" +
     [
-      ["tree", "Network", "Family tree"],
+      ["family", "Network", "Family"],
       ["people", "Users", "People"],
       ...(demo ? [] : [["gallery", "Images", "Gallery"]]),
     ]
-      .map(([v, n, t]) => btn(v, I(n) + t, view === v ? "active" : ""))
+      .map(([v, n, t]) =>
+        btn(
+          v,
+          I(n) + t,
+          view === v || (v === "family" && view === "tree") ? "active" : "",
+        ),
+      )
       .join("") +
     "</nav>" +
     (demo
@@ -1121,22 +1349,36 @@ function render() {
     gallery: "Gallery",
   }[view];
   main.innerHTML =
-    '<div class="hero"><h1>' +
-    title +
-    (demo ? '<span class="demo-label">Demo</span>' : "") +
-    "</h1><div>" +
-    (ascending
-      ? I("Users") +
-        (lineage(branchRoot).size - 1) +
-        " recorded " +
-        (lineage(branchRoot).size === 2 ? "ancestor" : "ancestors")
-      : I("Users") +
-        d.people.length +
-        " people <b></b>" +
-        I("Network") +
-        roots().length +
-        " branches") +
-    '</div></div><div class="tools">' +
+    (view === "family" || view === "tree"
+      ? '<div class="fc-switch">' +
+        '<div role="group" aria-label="Tree layout">' +
+        btn("family", "Family", view === "family" ? "chosen" : "") +
+        btn("tree", "List", view === "tree" ? "chosen" : "") +
+        "</div>" +
+        (demo ? '<span class="demo-label">Demo</span>' : "") +
+        "</div>"
+      : "") +
+    (view === "family"
+      ? ""
+      : '<div class="hero"><h1>' +
+        title +
+        (demo && view !== "tree"
+          ? '<span class="demo-label">Demo</span>'
+          : "") +
+        "</h1><div>" +
+        (ascending
+          ? I("Users") +
+            (lineage(branchRoot).size - 1) +
+            " recorded " +
+            (lineage(branchRoot).size === 2 ? "ancestor" : "ancestors")
+          : I("Users") +
+            d.people.length +
+            " people <b></b>" +
+            I("Network") +
+            roots().length +
+            " branches") +
+        "</div></div>") +
+    '<div class="tools">' +
     (view !== "gallery"
       ? '<label class="search">' +
         I("Search") +
@@ -1251,6 +1493,10 @@ function profile(k, openFact = "") {
       "</small><small>" +
       h(p.status) +
       "</small></div>" +
+      btn("centre", I("Network") + "Centre tree here", "full", k) +
+      (starting !== k
+        ? btn("setStart", "Set as my starting person", "full plain", k)
+        : "") +
       (parents(k).length
         ? btn("ascend", I("Network") + "View ancestors", "full ancestors", k)
         : "") +
@@ -1988,6 +2234,23 @@ async function admin() {
             .join("") +
           '<form id="invite">' +
           input("Person or household", "label", "", true) +
+          select(
+            "Starting person (optional)",
+            "startPerson",
+            [
+              ["", "Let them choose"],
+              ...[...d.people]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((p) => [
+                  p.id,
+                  p.name +
+                    (C(p.id, "Birth date")
+                      ? " · " + C(p.id, "Birth date")
+                      : ""),
+                ]),
+            ],
+            "",
+          ) +
           check("Grant admin access", "admin", false) +
           "<small>Admins publish edits immediately, review suggestions, import and export records, and manage photo storage. Only the passkey owner manages invitations.</small>" +
           "<button>Issue token</button></form>"
@@ -2046,6 +2309,10 @@ async function execute(fn) {
   }
 }
 document.oninput = (e) => {
+  if (e.target.id === "startSearch") {
+    $("#startOptions").innerHTML = startOptions(e.target.value);
+    return;
+  }
   if (e.target.id === "filterPhotos") {
     const q = e.target.value.toLowerCase().trim();
     $("#prints").innerHTML =
@@ -2283,6 +2550,25 @@ document.onclick = (e) => {
         }
         return;
       }
+      case "centre":
+        return centreOn(k);
+      case "homeCentre":
+        return centreOn(starting);
+      case "familyBack":
+        return centreOn(familyTrail.pop(), false);
+      case "pickCentre":
+        modal("Starting person", pickStart());
+        return;
+      case "setStart":
+        return setStart(k);
+      case "family":
+        view = "family";
+        branchRoot = null;
+        ascending = false;
+        query = "";
+        render();
+        window.scrollTo(0, 0);
+        return;
       case "ascend":
       case "descend":
         ascending = a === "ascend";

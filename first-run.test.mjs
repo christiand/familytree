@@ -42,7 +42,7 @@ try {
   await p.click("[data-id=new]");
   await p.fill("#change [name=name]", "Example Ancestor");
   await p.click("#change .primary");
-  await p.waitForSelector(".row");
+  await p.waitForSelector(".fc-card.selected");
   assert.equal(
     (await (await p.request.get(base + "/api/setup-status")).json()).available,
     false,
@@ -50,7 +50,7 @@ try {
   compose("restart", "app");
   execFileSync("./check.sh");
   await p.reload();
-  await p.waitForSelector(".row");
+  await p.waitForSelector(".fc-card.selected");
   assert.equal(
     (await (await p.request.get(base + "/api/tree")).json()).people.length,
     1,

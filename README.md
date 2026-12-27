@@ -57,6 +57,12 @@ Open it on your own device and save your passkey. After enrollment, sign in from
 3. In **Gallery**, upload JPEG, PNG or WebP files, up to 50 MB each and 50 files per selection. Face detection runs on the viewer's device. People choose identities and can adjust or add boxes. On the first tag, **Use as portrait** is checked automatically. Uncheck it to skip the portrait, or check it on another photo to change the portrait. Every invited member can edit tags, see photo history and download originals, which may include GPS data. Photo changes appear immediately.
 4. Set the photo quota below the available disk capacity. It defaults to 10 GB, warns at 80% and counts previews and incomplete uploads. It does not measure cloud charges. Set up provider billing alerts separately.
 
+## Explore your family
+
+**Family** opens on the person selected when the owner issued your invitation. If there is no starting person, search for yourself or choose **Just browsing**. From any profile choose **Set as my starting person** to override the default. This choice is saved in this browser per invitation. It never changes access rights. A shared token on a shared browser shares that preference.
+
+Tap a relative to centre the tree on them. Each partner or co-parent appears in a separate group with their children. Swipe across large generations and the siblings row. Roles are relative to the highlighted person. Tap **View profile** for details, **Back** to retrace your steps, or **Return to me** to go home. **List** opens the original expandable branches. Use **People** to find someone, then **Centre tree here** on their profile.
+
 ## Add a relative
 
 Open a profile and choose **Add relative → Child**. Enter a name or select an existing match. Check the suggested second parent, choose a different person or leave it unknown. Expand **Parent roles** for adoptive parents and stepparents. Only the name is required for a new child. Add optional birth details now or open the saved profile later for photos and facts.

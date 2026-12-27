@@ -68,7 +68,25 @@ try {
   });
   await p.click('a[href="/demo"]');
   await p.waitForSelector(".demo-label");
+  await p.waitForSelector(".fc-card.selected");
   await shot("demo");
+  await p.click('.fc-down [data-id="3"]');
+  assert.equal(await p.locator(".fc-group").count(), 2);
+  assert.equal(
+    await p
+      .locator(".fc-group")
+      .first()
+      .locator(".fc-down [data-id='22']")
+      .count(),
+    1,
+  );
+  assert.equal(await p.locator(".fc-side [data-id='5']").count(), 1);
+  await shot("pairs");
+  await click("familyBack");
+  await p.click('.fc-down [data-id="5"]');
+  await click("homeCentre");
+  await p.waitForSelector('.selected[data-id="1"]');
+  await click("tree");
   assert.match(await p.locator(".coparent").first().innerText(), /née Naumova/);
   for (const q of [
     "Naumova",
@@ -95,14 +113,16 @@ try {
   await p.click("dialog .ancestors");
   assert.equal(await p.locator(".person").count(), 3);
   await p.reload();
-  await p.waitForSelector(".row");
+  await p.waitForSelector(".fc-card.selected");
   assert.deepEqual(requests, []);
   await p.click(".exit-demo");
   await p.waitForSelector("#login");
   assert.equal((await p.request.get(base + "/api/tree")).status(), 401);
   await p.fill("[name=token]", token("token"));
   await p.click("#login .primary");
-  await p.waitForSelector(".row");
+  await p.fill("#startSearch", "Александар");
+  await p.click("#startOptions [data-id='1']");
+  await p.waitForSelector(".fc-card.selected");
   await shot("tree");
   // Simulate a snapshot created before birth names were introduced.
   const legacy = new DatabaseSync(cwd + "/private/family.sqlite");
@@ -119,6 +139,7 @@ try {
   assert.equal(await p.inputValue("[name=birthName]"), "");
   await p.keyboard.press("Escape");
   await p.fill("[type=search]", "");
+  await click("tree");
   const group = (id) =>
     p.locator(
       '.family-group:has(> .coparent[data-id="' +
@@ -194,7 +215,8 @@ try {
   await shot("button");
   assert.equal((await authPost("enroll", { token: setupCode })).status(), 200);
   await p.click("#registration .primary");
-  await p.waitForSelector(".row");
+  await p.click('[data-id="@browse"]');
+  await p.waitForSelector(".fc-card.selected");
   await click("menu");
   await click("admin");
   await click("review");
@@ -206,7 +228,7 @@ try {
   await p.waitForSelector("#login");
   await click("pass");
 
-  await p.waitForSelector(".row");
+  await p.waitForSelector(".fc-card.selected");
   assert.equal((await authPost("enroll", { token: setupCode })).status(), 403);
   const closed = await browser.newPage();
   await closed.goto(base + "/admin-setup");
@@ -251,6 +273,7 @@ try {
   await flag.waitFor();
   assert.equal(await flag.isChecked(), false);
   await p.fill("#invite [name=label]", "Editor");
+  await p.selectOption("#invite [name=startPerson]", "1");
   await flag.check();
   p.once("dialog", (dialog) => dialog.accept());
   await p.click("#invite button");
@@ -261,7 +284,8 @@ try {
   await editorPage.goto(base);
   await editorPage.fill("[name=token]", editorToken);
   await editorPage.click("#login .primary");
-  await editorPage.waitForSelector(".row");
+  await editorPage.waitForSelector('.fc-card.selected[data-id="1"]');
+  await editorPage.click("[data-action=tree]");
   assert.equal(
     (await (await editor.request.get(base + "/api/tree")).json()).admin,
     true,

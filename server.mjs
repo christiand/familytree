@@ -178,8 +178,16 @@ async function data(path, body, headers, out, site) {
       db.exec(
         "alter table invitations add column admin INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0,1))",
       );
+    if (
+      !one(
+        "select 1 from pragma_table_info('invitations') where name='startPerson'",
+      )
+    )
+      db.exec(
+        "alter table invitations add column startPerson TEXT REFERENCES people(id) ON DELETE SET NULL",
+      );
     let session = one(
-      "select s.*,i.admin as invitedAdmin from sessions s left join invitations i on i.id=s.invitation where s.hash=? and expires>? and (s.invitation is null or i.revoked=0)",
+      "select s.*,i.admin as invitedAdmin,i.startPerson from sessions s left join invitations i on i.id=s.invitation where s.hash=? and expires>? and (s.invitation is null or i.revoked=0)",
       sid,
       now,
     );
@@ -391,6 +399,8 @@ async function data(path, body, headers, out, site) {
       if (path === "tree")
         return {
           ...tree(),
+          startPerson: session.startPerson || null,
+          preferenceKey: hash("family-view:" + (session.invitation || "owner")),
           admin,
           ...(admin
             ? { storageWarning: storage().used * rate >= budget() * 0.8 }
@@ -998,12 +1008,15 @@ async function data(path, body, headers, out, site) {
         check(body.admin === undefined || typeof body.admin === "boolean");
         const token = secret(),
           elevated = body.admin === true;
+        const start = opt(body.startPerson, 80) || null;
+        check(!start || person(start), "Select an existing starting person.");
         run(
-          "insert into invitations(id,label,hash,admin) values(?,?,?,?)",
+          "insert into invitations(id,label,hash,admin,startPerson) values(?,?,?,?,?)",
           id(),
           str(body.label),
           hash(token),
           Number(elevated),
+          start,
         );
         audit(
           elevated ? "Issued admin invitation" : "Issued invitation",
