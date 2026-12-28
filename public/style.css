@@ -1848,125 +1848,165 @@ body:has(.expanded-map) {
     margin-left: 0;
   }
 }
-.spatial {
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    #fffefa 0%,
-    #eef4eb 66%,
-    #dce9e1
-  );
+.planes .viewport {
+  top: 54px;
 }
-.spatial .viewport {
-  bottom: 82px;
-  background-image: radial-gradient(#c7d7ce88 0.8px, transparent 1px);
-  background-size: 24px 24px;
+.planes .map-history,
+.planes .pin .pin-extra {
+  display: none !important;
 }
-.spatial .pin {
-  transform-origin: 50% 35px;
-  opacity: var(--fade);
-  transition: none;
+.planes .map-scale {
+  top: 64px;
 }
-.spatial .pin .avatar {
-  box-shadow:
-    0 0 0 3px white,
-    0 0 0 5px var(--tint),
-    0 9px 16px #173b342e;
-}
-.spatial .pin.current .avatar {
-  box-shadow:
-    0 0 0 3px white,
-    0 0 0 7px var(--tint),
-    0 0 0 13px color-mix(in srgb, var(--tint) 14%, transparent),
-    0 9px 18px #163d3540;
-}
-.spatial .pin span:not(.avatar) {
-  background: #fbfcf7e8;
-}
-.spatial .pin .pin-role {
-  color: var(--tint);
-}
-.spatial .pin.behind .pin-years,
-.spatial .pin.behind .pin-extra,
-.spatial .pin.distant .pin-role,
-.spatial .pin.distant .pin-name {
-  display: none;
-}
-.spatial .world:not([data-level="overview"]) .pin.distant .pin-short {
-  display: block;
-}
-.spatial .world[data-level="overview"] .pin:before {
-  background: var(--tint);
-}
-.spatial .world path {
-  stroke-width: 2.5;
-}
-.spatial .world .lit {
-  stroke-width: 4;
-}
-.spatial .map-sheet {
-  bottom: 87px;
-}
-.orbit-controls {
+.plane-toolbar {
   position: absolute;
-  bottom: 9px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #fff;
-  box-shadow: 0 3px 16px #224b391a;
-  border: 1px solid #dce5d9;
-  border-radius: 17px;
+  inset: 0 0 auto;
   display: flex;
   align-items: center;
-  width: min(455px, calc(100% - 20px));
+  background: #fff;
   padding: 4px;
+  gap: 3px;
+  border-bottom: 1px solid #d5e3da;
 }
-.orbit-controls > div {
+.plane-toolbar button {
+  font-size: 14px;
+  gap: 4px;
+  padding: 0 7px;
+  border: 0;
+  min-height: 45px;
+  color: #235b47;
+}
+.plane-toolbar button:disabled {
+  opacity: 0.46;
+}
+.plane-toolbar .plane-menu {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  color: var(--tone);
+  background: #f4f6ef;
 }
-.orbit-controls button {
-  width: 44px;
-  height: 48px;
+.plane-menu span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plane-menu svg {
+  flex-shrink: 0;
+}
+.planes .bridge .avatar {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 7px var(--tone);
+}
+.planes .bridge:before {
+  outline: 6px solid var(--tone);
+}
+.plane-action {
+  position: absolute;
+  transform: translate(-50%, 128px);
   border: 0;
-  color: var(--tint);
-  padding: 0;
-}
-.orbit-controls button:disabled {
-  opacity: 0.22;
-}
-.orbit-controls select,
-.orbit-controls input {
-  width: 100%;
-  height: 30px;
-  min-height: 0;
-  padding: 0 6px;
-  margin: 0;
-  border: none;
-  background: none;
-  text-align: center;
+  background: var(--tone, #235b47);
+  color: white;
+  max-width: 174px;
+  min-height: 40px;
+  padding: 6px 10px;
   font-size: 14px;
-  font-weight: 600;
-  color: var(--tint);
+  gap: 6px;
+  line-height: 1.15;
+  box-shadow: 0 2px 5px #20392522;
+}
+.plane-action:hover {
+  background: #173f33;
+  color: white;
+}
+.plane-action span {
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
-.orbit-controls input {
-  accent-color: var(--tint);
-  touch-action: none;
-  cursor: ew-resize;
+.plane-action small {
+  display: block;
+  color: white;
+  font-weight: 400;
 }
-.spatial .pin.occluded:not(:focus-visible) {
-  visibility: hidden;
+.world .plane-action svg {
+  position: static;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
 }
-.spatial .pin.occluded:not(:focus-visible):before {
-  visibility: visible;
-  content: "";
-  position: absolute;
-  top: 23px;
-  width: 24px;
-  height: 24px;
+.world .plane-action path {
+  stroke: currentColor;
+}
+.planes .fold {
+  transform: translate(42px, -20px);
+  min-width: 40px;
+  border-radius: 22px;
+  background: white;
+  color: #245440;
+  border: 1px solid #b2c7b9;
+  padding: 5px;
+  gap: 0;
+}
+.world:is([data-level="names"], [data-level="overview"]) .gateway {
+  transform: translate(-80px, -24px);
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: var(--tint);
+}
+.world:is([data-level="names"], [data-level="overview"]) .gateway span {
+  display: none;
+}
+.world[data-level="overview"] .fold {
+  display: none;
+}
+.birth-label {
+  font-size: 13px;
+  font-style: italic;
+  color: #405d51;
+}
+#familyList button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  margin: 7px 0;
+  border-left: 5px solid var(--tone);
+  overflow-wrap: anywhere;
+}
+#familyList small {
+  display: block;
+  font-weight: 400;
+}
+#familySearch {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.plane-pivot {
+  position: absolute;
+  top: calc(50% + 27px);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.plane-pivot .avatar {
+  display: flex;
+  width: clamp(44px, 12vw, 70px);
+  height: clamp(44px, 12vw, 70px);
   box-shadow: 0 0 0 3px white;
+}
+.planes .pin-name {
+  font-size: 17px;
+}
+.planes .pin-years,
+.planes .pin-role,
+.planes .birth-label {
+  font-size: 15px;
+}
+.planes .pin .birth-label {
+  max-height: 2.3em;
+  overflow: hidden;
+}
+.planes .world[data-level="overview"] .gateway path {
+  stroke-width: 2;
 }

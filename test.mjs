@@ -1,4 +1,4 @@
-import { branches } from "./orbit.mjs";
+import { familyPlanes } from "./orbit.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
 import { readFileSync, mkdtempSync, cpSync, symlinkSync } from "node:fs";
@@ -17,13 +17,11 @@ const graph = layout(synthetic, edges);
 assert.equal(new Set(graph.all.map((n) => [n.x, n.y].join(","))).size, 200);
 for (const { a, b } of edges)
   assert(graph.nodes.get(a).y < graph.nodes.get(b).y);
-const layers = branches(graph.all, graph.nodes.get("20"));
-assert.equal(new Set(layers.flatMap((g) => g.members)).size, 200);
-const cross = layout(
-  ["me", "parentA", "parentB", "grandA", "grandB", "mate", "inlaw"].map(
-    (id) => ({ id }),
+const data = {
+  people: ["me", "parentA", "parentB", "grandA", "grandB", "mate", "inlaw"].map(
+    (id) => ({ id, name: id }),
   ),
-  [
+  links: [
     ...[
       ["parentA", "me"],
       ["parentB", "me"],
@@ -33,14 +31,28 @@ const cross = layout(
     ].map(([a, b]) => ({ a, b, kind: "Parent" })),
     { a: "me", b: "mate", kind: "Spouse" },
   ],
-);
-branches(cross.all, cross.nodes.get("me"));
-const plane = (id) => cross.nodes.get(id).plane;
-assert.notEqual(plane("parentA"), plane("parentB"));
-assert.equal(plane("grandA"), plane("parentA"));
-assert.equal(plane("grandB"), plane("parentB"));
-assert.equal(plane("mate"), plane("inlaw"));
-assert.notEqual(plane("mate"), plane("me"));
+  claims: [],
+};
+const model = familyPlanes(data, "me");
+const side = (id) => model.gateway(id, model.home);
+assert(side("parentA").members.has("grandA"));
+assert(!side("parentA").members.has("grandB"));
+assert(side("parentB").members.has("grandB"));
+assert(side("mate").members.has("inlaw"));
+assert(!model.visible(side("parentB"), new Set(["parentB"])).has("me"));
+data.claims.push({
+  fact: "Gender",
+  person: "parentA",
+  preferred: 1,
+  value: "Male",
+});
+data.people[3].birthName = "Test Example";
+const paternal = familyPlanes(data, "me");
+assert.equal(paternal.byPerson.get("me").title, "Example family");
+data.planes = [{ anchor: "me", first: "grandB", name: "Other" }];
+assert.equal(familyPlanes(data, "me").byPerson.get("me").title, "Other");
+const demoModel = familyPlanes(sample(), "1");
+assert(!demoModel.gateway("2", demoModel.home));
 const restored = parseGed(exportGed(sample())).people;
 assert.equal(restored.length, 24);
 assert.equal(restored[1].birthNative, "Елена Наумова");
@@ -154,30 +166,34 @@ try {
   // The interactive flat tree is still the default. Each camera has its own history.
   assert.equal(await p.locator(".fc-switch .chosen").innerText(), "Tree");
   await p.click('[data-action="orbit"]');
-  const dial = p.locator(".orbit-controls input");
-  const front = await dial.inputValue();
-  assert.equal(await p.locator(".pin").count(), 24);
-  assert.equal(await p.locator(".orbit-controls option").count(), 5);
+  assert.equal(await p.locator(".pin").count(), 8);
   await shot("3d");
-  await p.click('[aria-label="Next branch"]');
-  assert.notEqual(await dial.inputValue(), front);
-  await action("back");
-  assert.equal(await dial.inputValue(), front);
-  await dial.focus();
-  await p.keyboard.press("ArrowLeft");
-  assert.notEqual(await dial.inputValue(), front);
-  await action("home");
-  assert.equal(await dial.inputValue(), front);
-  await p.fill("[type=search]", "Nikola Petrov");
+  await p.locator(".gateway").first().click();
+  await p.waitForSelector(".fold");
+  assert.equal(await p.locator(".pin").count(), 24);
+  await p.click(".plane-menu");
+  await p.fill("#familySearch", "Petrov");
+  assert((await p.locator("#familyList button").count()) > 0);
+  await p.keyboard.press("Escape");
+  await p.click(".plane-back");
+  await p.waitForSelector(".fold", { state: "detached" });
+  assert.equal(await p.locator(".pin").count(), 8);
+  await p.locator(".gateway").first().click();
+  await p.locator(".fold").first().click();
+  const collapsed = await p.locator(".pin").count();
+  assert(collapsed < 24);
+  await p.click(".plane-home");
+  await p.locator(".gateway").first().click();
+  assert.equal(await p.locator(".pin").count(), collapsed);
+  await p.fill("[type=search]", "Stefan Petrov");
   await p.click("#mapMatches .person");
-  assert.notEqual(await dial.inputValue(), front);
+  await p.waitForSelector(".map-sheet:not([hidden])");
   await action("profile");
   await p.waitForSelector(".bio");
   await p.keyboard.press("Escape");
-  await action("close");
-  await action("home");
+  await p.click(".plane-home");
   await p.click(".fc-switch [data-action=atlas]");
-  assert.equal(await p.locator(".orbit-controls").count(), 0);
+  assert.equal(await p.locator(".plane-toolbar").count(), 0);
   assert.equal(await camera(), beforeDrag);
   await p.click(".fc-switch [data-action=family]");
 
@@ -395,6 +411,10 @@ try {
     });
   assert.equal((await member.request.get(base + "/api/tree")).status(), 401);
   assert.ok((await post(member, "login", { token: token("token") })).ok());
+  assert.equal(
+    (await post(member, "plane", { anchor: "1", first: "1" })).status(),
+    403,
+  );
   assert.equal((await post(member, "invite", { label: "no" })).status(), 403);
   assert.equal(
     (await (await member.request.get(base + "/api/tree")).json()).claims.at(-1)
@@ -405,6 +425,18 @@ try {
   assert.ok((await post(p.context(), "revoke", { id: "sample" })).ok());
   assert.equal((await member.request.get(base + "/api/tree")).status(), 401);
   const a = p.context();
+  const editPlane = {
+    anchor: "1",
+    first: "18",
+    second: "19",
+    name: "Founders",
+  };
+  assert.ok((await post(a, "plane", editPlane)).ok());
+  assert.deepEqual(
+    (await (await a.request.get(base + "/api/tree")).json()).planes,
+    [editPlane],
+  );
+  assert.ok((await post(a, "plane", { anchor: "1", reset: true })).ok());
   assert.equal(
     (
       await post(a, "submit", {

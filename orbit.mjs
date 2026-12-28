@@ -1,255 +1,545 @@
-// Assign one display layer per person. No surnames, genders or inferred
-// marriages are used. Only the layout changes, never the underlying links.
-export function branches(all, anchor) {
-  const groups = [];
-  function seed(root) {
-    if (root.plane) return;
-    const plane = { root, members: [], index: groups.length };
-    groups.push(plane);
-    attach(root, plane);
-    return plane;
+import { types } from "./types.mjs";
+import { mountAtlas } from "./atlas.mjs";
+
+const colors = [
+  "#87542c",
+  "#336b99",
+  "#955178",
+  "#657730",
+  "#327671",
+  "#7058a2",
+];
+const distinct = (items) => [...new Set(items)];
+const surname = (name) => name?.trim().split(/\s+/).slice(1).join(" ") || "";
+const birth = (p) => surname(p.birthName) || surname(p.birthNative);
+
+// Recompute from the accepted records on every refresh. Membership is a view,
+// not a property of a person: the same ID may appear in multiple lineages.
+export function familyPlanes(data, homeId) {
+  const people = new Map(data.people.map((p) => [p.id, p]));
+  const peopleList = [...people.keys()];
+  const parents = new Map(),
+    children = new Map(),
+    mates = new Map(),
+    siblings = new Map(),
+    biological = new Map();
+  function add(map, id, relative) {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(relative);
   }
-  function attach(n, plane) {
-    n.plane = plane;
-    plane.members.push(n);
-  }
-  const core = seed(anchor);
-  const siblings = new Set(anchor.up.flatMap((p) => p.down));
-  for (const edge of anchor.edges)
-    if (edge.k >= 7) siblings.add(edge.a === anchor ? edge.b : edge.a);
-  const partners = new Set([
-    ...anchor.mates,
-    ...anchor.down.flatMap((n) => n.up),
-  ]);
-  // Split where there is another family to explore. Keep an isolated spouse
-  // or parent beside their partner instead of making a one-person layer.
-  const extended = (n) => n.up.length || n.edges.some((e) => e.k >= 7);
-  for (const n of new Set([...anchor.up, ...partners])) {
-    if (n.plane) continue;
-    if (extended(n)) seed(n);
-    else attach(n, core);
-  }
-  for (const n of new Set([...siblings, ...anchor.down])) {
-    if (n.plane) continue;
-    if (n.down.length || n.mates.length) seed(n);
-    else attach(n, core);
-  }
-  // Reach a parent's relatives through their own parents. A marriage alone
-  // must not pull the other spouse's ancestors into that branch.
-  function spread(queue) {
-    for (const n of queue) {
-      const kin = [...n.up, ...n.down];
-      for (const edge of n.edges)
-        if (edge.k >= 7) kin.push(edge.a === n ? edge.b : edge.a);
-      for (const k of kin)
-        if (!k.plane) {
-          attach(k, n.plane);
-          queue.push(k);
-        }
+  const get = (m, id) => [...(m.get(id) || [])];
+  for (const { a, b, kind } of data.links) {
+    const t = types.indexOf(kind);
+    if (t < 0 || !people.has(a) || !people.has(b)) continue;
+    if (t < 3) {
+      add(children, a, b);
+      add(parents, b, a);
+      if (!t) add(biological, b, a);
+    } else {
+      const pairs = t < 7 ? mates : siblings;
+      add(pairs, a, b);
+      add(pairs, b, a);
     }
   }
-  spread(groups.flatMap((g) => g.members));
-  for (const n of all)
-    if (!n.plane) {
-      const mate = n.mates.find((m) => m.plane);
-      if (mate && !n.up.length) attach(n, mate.plane);
-      else seed(n);
-      spread([n]);
+  const up = (id) => get(parents, id),
+    down = (id) => get(children, id);
+  const partners = (id) =>
+    distinct([...get(mates, id), ...down(id).flatMap(up)]).filter(
+      (k) => k !== id,
+    );
+  const sibs = (id) =>
+    distinct([...get(siblings, id), ...up(id).flatMap(down)]).filter(
+      (k) => k !== id,
+    );
+  const fathers = new Set(
+    data.claims
+      .filter(
+        (c) =>
+          c.preferred &&
+          c.fact === "Gender" &&
+          /^(m|male|man|машки|маж)$/iu.test(c.value.trim()),
+      )
+      .map((c) => c.person),
+  );
+  function origin(id) {
+    const seen = new Set();
+    while (!seen.has(id)) {
+      seen.add(id);
+      const ps = get(biological, id);
+      const options = ps.length ? ps : up(id);
+      if (!options.length) return [id, ...get(siblings, id)].sort();
+      const dads = options.filter((k) => fathers.has(k));
+      if (options.length > 1 && dads.length !== 1) return options.sort();
+      id = dads[0] || options[0];
     }
-  // Keep alternate sides of the starting couple on either side of home.
-  const ordered = [core];
-  for (const g of groups.slice(1))
-    if (g.index % 2) ordered.unshift(g);
-    else ordered.push(g);
-  return ordered;
+    return [id];
+  }
+  function relatives(roots) {
+    const blood = new Set(roots);
+    for (const id of blood) for (const child of down(id)) blood.add(child);
+    const members = new Set(blood);
+    for (const id of blood) for (const k of partners(id)) members.add(k);
+    return { members, blood };
+  }
+  const home = {
+    key: "home",
+    title: "My family",
+    anchor: homeId,
+    color: "#235b47",
+    members: new Set([
+      homeId,
+      ...up(homeId),
+      ...sibs(homeId),
+      ...partners(homeId),
+      ...down(homeId),
+    ]),
+  };
+  const planes = new Map([[home.key, home]]),
+    byPerson = new Map();
+  const overrides = new Map((data.planes || []).map((v) => [v.anchor, v]));
+  const groups = new Map();
+  for (const id of peopleList) {
+    const roots = origin(id);
+    const key = JSON.stringify(roots);
+    if (!groups.has(key)) groups.set(key, { roots, seeds: [] });
+    groups.get(key).seeds.push(id);
+  }
+  const signatures = new Map();
+  function register(roots, seeds, custom) {
+    const anchor = custom?.anchor || seeds[0];
+    const founders = custom
+      ? [custom.first, custom.second].filter(Boolean)
+      : roots;
+    const { members, blood } = relatives(founders);
+    if (members.size < 2) return;
+    const signature = JSON.stringify([...members].sort());
+    let plane = signatures.get(signature);
+    if (!plane) {
+      const founder = people.get(founders[0]);
+      const label =
+        birth(founder) ||
+        surname(founder.name) ||
+        seeds.map((id) => birth(people.get(id))).find(Boolean);
+      const title =
+        custom?.name ||
+        (label ? label + " family" : founder.name + "’s family");
+      const key = custom ? "override:" + anchor : JSON.stringify(roots);
+      plane = {
+        key,
+        title,
+        anchor,
+        founders,
+        members,
+        blood,
+        custom,
+        color: custom?.color || colors[signatures.size % colors.length],
+      };
+      signatures.set(signature, plane);
+      planes.set(key, plane);
+    }
+    for (const id of seeds)
+      if (members.has(id) && !byPerson.has(id)) byPerson.set(id, plane);
+  }
+  for (const v of overrides.values()) {
+    const roots = origin(v.anchor);
+    register(roots, groups.get(JSON.stringify(roots)).seeds, v);
+  }
+  // Prefer a couple's common family over duplicate single-founder entries.
+  for (const { roots, seeds } of [...groups.values()].sort(
+    (a, b) => b.roots.length - a.roots.length,
+  )) {
+    if (seeds.every((id) => byPerson.has(id))) continue;
+    if (
+      roots.length === 1 &&
+      !down(roots[0]).length &&
+      !get(siblings, roots[0]).length
+    )
+      continue;
+    register(roots, seeds);
+  }
+  function gateway(id, plane) {
+    const dest = byPerson.get(id);
+    if (!dest || dest === plane || !dest.members.has(id)) return;
+    if (![...dest.members].some((k) => !plane.members.has(k))) return;
+    // A shared child alone is not evidence of a spouse's birth family.
+    if (
+      plane === home &&
+      (id === homeId || down(homeId).includes(id) || sibs(homeId).includes(id))
+    )
+      return;
+    if (
+      !dest.custom &&
+      !up(id).length &&
+      !get(siblings, id).length &&
+      !(plane === home && up(homeId).includes(id))
+    )
+      return;
+    if (plane !== home && plane.blood.has(id) && !plane.founders.includes(id))
+      return;
+    return dest;
+  }
+  function visible(plane, folded) {
+    if (plane === home) return home.members;
+    const hidden = new Set(
+      [...folded]
+        .filter((id) => plane.blood.has(id))
+        .flatMap((id) => descendants(id, plane)),
+    );
+    const ids = new Set();
+    for (const id of plane.blood)
+      if (!hidden.has(id)) {
+        ids.add(id);
+        for (const mate of partners(id)) if (!hidden.has(mate)) ids.add(mate);
+      }
+    return ids;
+  }
+  function descendants(id, plane) {
+    const ids = new Set(down(id));
+    for (const k of ids) for (const child of down(k)) ids.add(child);
+    return [...ids].filter((k) => plane.members.has(k));
+  }
+  return { people, home, planes, byPerson, gateway, visible, descendants, up };
 }
 
-const palette = [
-  "#22694e",
-  "#a4512d",
-  "#38649a",
-  "#745392",
-  "#08767a",
-  "#925572",
-];
-const rad = Math.PI / 180;
-export function orbitScene(all, lines, anchor, host, icon, h) {
-  const groups = branches(all, anchor);
-  const spacing = Math.min(42, 142 / Math.max(1, groups.length - 1));
-  const radius = 210 / Math.sin(spacing * rad);
-  const limit = groups.length === 1 ? 42 : ((groups.length - 1) * spacing) / 2;
-  for (const [i, g] of groups.entries()) {
-    g.angle = (i - (groups.length - 1) / 2) * spacing;
-    g.color = palette[g.index % palette.length];
-    // Preserve the order of the regular tree, removing the gaps left by
-    // people in other layers. Give each generation room for upright labels.
-    const rows = new Map();
-    for (const n of g.members) {
-      if (!rows.has(n.y)) rows.set(n.y, []);
-      rows.get(n.y).push(n);
+export function mountPlanes(host, opts) {
+  const { data, h, icon, modal, dialog, state, preference } = opts;
+  const anchor = [opts.home, state?.anchor, opts.focus, data.people[0].id].find(
+    (id) => data.people.some((p) => p.id === id),
+  );
+  const model = familyPlanes(data, anchor);
+  const { people, home, planes } = model;
+  const find = (k) => planes.get(k);
+  let current = find(state?.key) || model.byPerson.get(state?.person) || home;
+  let trail = (state?.trail || []).filter((item) => find(item.key)),
+    map,
+    visible,
+    folded,
+    busy = false,
+    disposed = false;
+  const $ = (s) => host.querySelector(s);
+  const entry = () => ({ key: current.key, saved: map.snapshot() });
+  const storageKey = () =>
+    preference + ".branches." + JSON.stringify([anchor, current.key]);
+  function draw(id, saved, reveal = false) {
+    const expanded = !!$(".expanded-map");
+    map?.destroy();
+    folded = new Set();
+    try {
+      folded = new Set(JSON.parse(localStorage.getItem(storageKey()) || "[]"));
+    } catch {}
+    visible = model.visible(current, folded);
+    if (reveal && !visible.has(id) && current.members.has(id)) {
+      for (const k of folded)
+        if (model.descendants(k, current).includes(id)) folded.delete(k);
+      visible = model.visible(current, folded);
     }
-    for (const row of rows.values()) {
-      row.sort((a, b) => a.x - b.x);
-      const pivot = row.includes(g.root)
-        ? row.indexOf(g.root)
-        : (row.length - 1) / 2;
-      row.forEach((n, j) => {
-        n.local = (j - pivot) * 155;
-        n.el.style.setProperty("--tint", g.color);
-        n.el.dataset.plane = String(i);
-      });
-    }
+    if (!visible.has(id))
+      id = visible.has(current.anchor) ? current.anchor : [...visible][0];
+    opts.onSelect(id);
+    map = mountAtlas(host, {
+      ...opts,
+      home: opts.home,
+      focus: id,
+      state: saved,
+      spatial: true,
+      extended: current !== home,
+      decorate,
+      data: {
+        people: data.people.filter((p) => visible.has(p.id)),
+        links: data.links.filter((l) => visible.has(l.a) && visible.has(l.b)),
+      },
+    });
+    if (expanded) $("[data-map=expandMap]").click();
+    const bar = document.createElement("div");
+    bar.className = "plane-toolbar";
+    bar.style.setProperty("--tone", current.color);
+    bar.innerHTML =
+      '<button class="plane-back">' +
+      icon("ArrowLeft") +
+      'Back</button><button class="plane-menu" aria-label="Browse families"><span>' +
+      h(current.title) +
+      "</span>" +
+      icon("ChevronDown") +
+      '</button><button class="plane-home">' +
+      icon("House") +
+      "Home</button>";
+    $(".atlas").prepend(bar);
+    $(".plane-menu").onclick = menu;
+    $(".plane-back").disabled = !trail.length;
+    $(".plane-back").onclick = () => back(trail.length - 1);
+    $(".plane-home").onclick = () => turn(home, anchor);
   }
-  const panel = host.querySelector(".atlas");
-  panel.classList.add("spatial");
-  const dock = document.createElement("div");
-  dock.className = "orbit-controls";
-  const arrow = (dir, title) =>
-    '<button type="button" aria-label="' +
-    title +
-    '">' +
-    icon(dir) +
-    "</button>";
-  dock.innerHTML =
-    arrow("ChevronLeft", "Previous branch") +
-    '<div><select aria-label="Family branch">' +
-    groups
-      .map(
-        (g, i) =>
-          '<option value="' +
-          i +
-          '">' +
-          h(g.root.p.name) +
-          " · " +
-          g.members.length +
-          "</option>",
-      )
-      .join("") +
-    "</select>" +
-    '<input type="range" aria-label="Rotate family tree" min="' +
-    -limit +
-    '" max="' +
-    limit +
-    '" step="0.1"></div>' +
-    arrow("ChevronRight", "Next branch");
-  panel.append(dock);
-  const range = dock.querySelector("input"),
-    menu = dock.querySelector("select");
-  const [prev, next] = dock.querySelectorAll("button");
-  let lastIndex = -1,
-    lastAngle;
-  function indexAt(angle) {
-    return Math.max(
-      0,
-      Math.min(groups.length - 1, Math.round((angle + limit) / spacing)),
-    );
-  }
-  // Rotate each layer around the common vertical axis, then project to the
-  // screen. Portraits are billboards: their text never tilts or mirrors.
-  function project(angle) {
-    if (angle === lastAngle) return;
-    lastAngle = angle;
-    const idx = indexAt(angle);
-    range.value = angle;
-    if (lastIndex !== idx) {
-      lastIndex = idx;
-      dock.style.setProperty("--tint", groups[idx].color);
-      menu.selectedIndex = idx;
-      prev.disabled = idx === 0;
-      next.disabled = idx === groups.length - 1;
-    }
-    const horizon = anchor.y - 85;
-    for (const [i, g] of groups.entries()) {
-      const theta = (g.angle - angle) * rad;
-      const turn = Math.sin(theta),
-        cos = Math.cos(theta);
-      const distance = Math.abs(g.angle - angle) / spacing;
-      const size = 1 / (1 + distance * 0.35);
-      const depth = radius * (1 - cos);
-      const opacity = Math.max(0.18, 1 - distance * 0.38);
-      for (const n of g.members) {
-        const z = depth + Math.max(-120, Math.min(120, n.local * turn));
-        const perspective = 1450 / (1450 + Math.max(-180, z));
-        n.px = (radius * turn + n.local * Math.max(0.4, cos)) * perspective;
-        n.py = horizon + (n.y - horizon) * perspective + z * 0.16;
-        n.size = perspective * size;
-        n.el.style.left = n.px + "px";
-        n.el.style.top = n.py + "px";
-        n.el.style.transform = "translate(-50%,-35px) scale(" + n.size + ")";
-        n.el.style.zIndex = String(
-          Math.round(5000 - distance * 100 - z * 0.02),
-        );
-        n.el.style.setProperty("--fade", opacity);
-        n.el.classList.toggle("distant", distance > 1.25);
-        n.el.classList.toggle("behind", i !== idx);
+  function decorate(nodes, world) {
+    for (const n of nodes) {
+      const id = n.p.id,
+        dest = model.gateway(id, current);
+      function button(cls, title, html, fn) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "plane-action " + cls;
+        b.title = title;
+        b.setAttribute("aria-label", title);
+        b.style.left = n.x + "px";
+        b.style.top = n.y + "px";
+        b.innerHTML = html;
+        b.onclick = (e) => {
+          e.stopPropagation();
+          if (!busy) fn();
+        };
+        world.append(b);
+        return b;
       }
+      if (dest) {
+        const count = dest.members.size - 1;
+        const label = birth(n.p) || dest.title;
+        const info = count + (count === 1 ? " relative" : " relatives");
+        n.el.style.setProperty("--tone", dest.color);
+        n.el.classList.add("bridge");
+        button(
+          "gateway",
+          n.p.name + " · " + label + " · " + info,
+          icon("Network") +
+            "<span>" +
+            h(label) +
+            "<small>" +
+            info +
+            "</small></span>",
+          () => turn(dest, id, true),
+        ).style.setProperty("--tone", dest.color);
+      } else if (birth(n.p)) {
+        const name = document.createElement("span");
+        name.className = "birth-label";
+        name.textContent = "Born " + birth(n.p);
+        n.el.append(name);
+      }
+      if (!current.blood?.has(id)) continue;
+      const count = model.descendants(id, current).length;
+      if (!count) continue;
+      const closed = folded.has(id);
+      button(
+        "fold",
+        (closed ? "Show" : "Hide") + " descendants of " + n.p.name,
+        icon(closed ? "ChevronRight" : "ChevronDown") + (closed ? count : ""),
+        () => {
+          if (closed) folded.delete(id);
+          else folded.add(id);
+          try {
+            localStorage.setItem(storageKey(), JSON.stringify([...folded]));
+          } catch {}
+          draw(id);
+        },
+      );
     }
-    // Fold a rear card to a small marker if it would cover a nearer face.
-    const occupied = [];
-    for (const n of [...all].sort((a, b) => b.size - a.size)) {
-      const blocked =
-        n.plane !== groups[idx] &&
-        occupied.some(
-          (m) =>
-            Math.abs(m.px - n.px) < (m.size + n.size) * 59 &&
-            Math.abs(m.py - n.py) < (m.size + n.size) * 76,
-        );
-      n.el.classList.toggle("occluded", blocked);
-      if (!blocked) occupied.push(n);
-    }
-    for (const line of lines) {
-      const e = line.edges[0],
-        a = e.a,
-        b = e.b;
-      const cross = a.plane !== b.plane;
-      const start = line.edges.length === 2 ? line.edges.map((e) => e.a) : [a];
-      let x = a.px,
-        y = a.py;
-      if (start.length === 2) {
-        const p = start[1];
-        if (line.kind === "coparent") {
-          line.el.setAttribute(
-            "d",
-            "M" + x + " " + y + "L" + p.px + " " + p.py,
+  }
+  async function turn(dest, id, pivot = false, previous, open = false) {
+    if (busy || disposed) return;
+    busy = true;
+    let portrait;
+    try {
+      if (!previous && current !== dest) trail = [...trail.slice(-39), entry()];
+      const motion =
+        !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        current !== dest;
+      const animate = async (el, frames, duration) =>
+        el.animate(frames, {
+          duration,
+          easing: "ease-in-out",
+          fill: "forwards",
+        }).finished;
+      const flat = "perspective(950px) rotateY(0deg)";
+      const edge = (angle) => "perspective(950px) rotateY(" + angle + "deg)";
+      const dir = previous ? -1 : 1;
+      if (motion) {
+        if (pivot) {
+          const world = $(".world"),
+            from = world.style.transform;
+          map.center(id);
+          await animate(
+            world,
+            [{ transform: from }, { transform: world.style.transform }],
+            210,
           );
-          continue;
+          if (disposed) return;
+          // Keep the connecting face stationary while the two planes turn.
+          portrait = document.createElement("div");
+          portrait.className = "plane-pivot";
+          portrait.setAttribute("aria-hidden", "true");
+          portrait.innerHTML = opts.avatar(people.get(id));
+          $(".atlas").append(portrait);
         }
-        x = (x + p.px) / 2;
-        y = (y + p.py) / 2;
+        await animate(
+          $(".viewport"),
+          [{ transform: flat }, { transform: edge(-89 * dir), opacity: 0.25 }],
+          175,
+        );
+        if (disposed) return;
       }
-      const end = b.px + " " + b.py;
-      const mid = y + (b.py - y) * 0.65;
-      const path =
-        e.k < 3
-          ? "C" + x + " " + mid + " " + b.px + " " + mid + " " + end
-          : e.k >= 7 || (Math.abs(a.local - b.local) > 160 && !cross)
-            ? "Q" + (x + b.px) / 2 + " " + (Math.min(y, b.py) - 110) + " " + end
-            : "L" + end;
-      line.el.setAttribute("d", "M" + x + " " + y + path);
-      line.el.style.stroke = (a.plane === groups[idx] ? a : b).plane.color;
-      line.el.style.opacity =
-        a.plane === groups[idx] || b.plane === groups[idx] ? ".84" : ".29";
+      current = dest;
+      draw(id, previous?.saved, pivot || open);
+      if (portrait) $(".atlas").append(portrait);
+      if (open) map.focus(id);
+      if (motion)
+        await animate(
+          $(".viewport"),
+          [
+            { transform: edge(89 * dir), opacity: 0.25 },
+            { transform: flat, opacity: 1 },
+          ],
+          200,
+        ).then(() =>
+          $(".viewport")
+            ?.getAnimations()
+            .forEach((a) => a.cancel()),
+        );
+    } finally {
+      portrait?.remove();
+      busy = false;
     }
   }
-  function bind(begin, rotate, jump) {
-    let changing = false;
-    range.oninput = () => {
-      if (!changing) begin();
-      changing = true;
-      rotate(range.valueAsNumber);
-    };
-    range.onchange = range.onblur = () => (changing = false);
-    prev.onclick = () => jump(groups[lastIndex - 1]?.root);
-    next.onclick = () => jump(groups[lastIndex + 1]?.root);
-    menu.onchange = () => jump(groups[menu.selectedIndex].root);
+  function back(index) {
+    if (busy) return;
+    const prev = trail[index];
+    trail.length = index;
+    return turn(find(prev.key), prev.saved.id, false, prev);
   }
+  function menu() {
+    const editable = data.admin && current !== home;
+    modal(
+      "Families",
+      '<input id="familySearch" type="text" placeholder="Search families or founders" aria-label="Search families or founders">' +
+        (editable ? '<button id="editFamily">Edit family</button>' : "") +
+        '<div id="familyList"></div>',
+    );
+    const list = dialog.querySelector("#familyList"),
+      input = dialog.querySelector("#familySearch");
+    if (editable) dialog.querySelector("#editFamily").onclick = editor;
+    function filter() {
+      const needle = input.value.toLocaleLowerCase().trim();
+      list.replaceChildren();
+      function heading(text) {
+        const el = document.createElement("h3");
+        el.textContent = text;
+        list.append(el);
+      }
+      function row(plane, go) {
+        const founders = (plane.founders || [plane.anchor])
+          .map((id) => people.get(id).name)
+          .join(" & ");
+        if (
+          !(plane.title + " " + founders).toLocaleLowerCase().includes(needle)
+        )
+          return;
+        const el = document.createElement("button");
+        el.style.setProperty("--tone", plane.color);
+        el.innerHTML =
+          "<span>" +
+          h(plane.title) +
+          "<small>" +
+          h(founders) +
+          "</small></span>" +
+          plane.members.size;
+        el.onclick = () => {
+          dialog.close();
+          go();
+        };
+        list.append(el);
+      }
+      if (trail.length && !needle) {
+        heading("History");
+        for (let i = trail.length - 1; i >= 0; i--)
+          row(find(trail[i].key), () => back(i));
+      }
+      heading("All families");
+      for (const plane of planes.values())
+        row(plane, () => turn(plane, plane.anchor));
+      if (!list.querySelector("button")) list.append("No matching families");
+    }
+    input.oninput = filter;
+    filter();
+  }
+  function editor() {
+    const choices = (value) =>
+      [...people.values()]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(
+          (p) =>
+            '<option value="' +
+            h(p.id) +
+            '" ' +
+            (p.id === value ? "selected" : "") +
+            ">" +
+            h(p.name) +
+            "</option>",
+        )
+        .join("");
+    modal(
+      "Edit family",
+      '<form id="planeEditor"><label>Family name<input maxlength="80" name="name" placeholder="' +
+        h(current.title) +
+        '" value="' +
+        h(current.custom?.name || "") +
+        '"></label><label>Founder<select name="first">' +
+        choices(current.founders[0]) +
+        '</select></label><label>Second founder<select name="second"><option value="">None</option>' +
+        choices(current.founders[1]) +
+        "</select></label><p>Includes both founders’ descendants and their partners. Keep " +
+        h(people.get(current.anchor).name) +
+        ' in this family.</p><button class="primary">Save family</button>' +
+        (current.custom
+          ? '<button type="button" id="autoFamily">Use automatic grouping</button>'
+          : "") +
+        "</form>",
+      menu,
+    );
+    const form = dialog.querySelector("#planeEditor");
+    const save = (values) =>
+      opts.execute(() => opts.savePlane({ anchor: current.anchor, ...values }));
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const values = Object.fromEntries(new FormData(form));
+      const probe = familyPlanes(
+        { ...data, planes: [{ ...values, anchor: current.anchor }] },
+        anchor,
+      );
+      if (
+        !probe.planes
+          .get("override:" + current.anchor)
+          ?.members.has(current.anchor)
+      ) {
+        form.querySelector("p").setAttribute("role", "alert");
+        form.querySelector("p").textContent =
+          "Choose founders whose family includes " +
+          people.get(current.anchor).name +
+          " and at least one relative.";
+        return;
+      }
+      save(values);
+    };
+    if (current.custom)
+      form.querySelector("#autoFamily").onclick = () => save({ reset: true });
+  }
+  draw(state?.saved.id || anchor, state?.saved);
   return {
-    bind,
-    project,
-    clamp: (a) => Math.max(-limit, Math.min(limit, a)),
-    get angle() {
-      return lastAngle;
+    spatial: true,
+    snapshot: () => ({
+      ...entry(),
+      person: current === home ? null : current.anchor,
+      anchor,
+      trail,
+    }),
+    focus(id) {
+      if (visible.has(id)) return map.focus(id);
+      const dest = current.members.has(id)
+        ? current
+        : model.byPerson.get(id) ||
+          [...planes.values()].find((p) => p.members.has(id));
+      if (dest) return turn(dest, id, false, null, true);
+      opts.profile(id);
     },
-    groups,
+    destroy() {
+      disposed = true;
+      map.destroy();
+    },
   };
 }

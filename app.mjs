@@ -1,3 +1,4 @@
+import { mountPlanes } from "./orbit.mjs";
 import { mountAtlas } from "./atlas.mjs";
 import demoFamily from "./demo.json";
 const demo = ["/demo", "/demo/"].includes(location.pathname);
@@ -920,7 +921,16 @@ function results() {
     if (!P(centre)) centre = defaultCentre();
     $("#results").innerHTML =
       '<div id="atlasHost"></div><div id="mapMatches" hidden></div>';
-    atlas = mountAtlas($("#atlasHost"), {
+    atlas = (view === "orbit" ? mountPlanes : mountAtlas)($("#atlasHost"), {
+      modal,
+      dialog,
+      preference,
+      execute,
+      savePlane: async (body) => {
+        await api("plane", body);
+        dialog.close();
+        await refresh();
+      },
       data: d,
       focus: centre,
       home: starting,

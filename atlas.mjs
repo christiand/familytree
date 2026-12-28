@@ -1,12 +1,11 @@
-import { orbitScene } from "./orbit.mjs";
 import { types } from "./types.mjs";
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const unique = (a) => [...new Set(a)];
-const step = 142,
-  gap = 210;
 
 // Lay out the complete graph once, independently of the viewer and camera.
-export function layout(people, links) {
+export function layout(people, links, spatial = false, immediate) {
+  const step = spatial ? 184 : 142,
+    gap = spatial ? 280 : 210;
   const nodes = new Map(
     people.map((p) => [
       p.id,
@@ -117,6 +116,30 @@ export function layout(people, links) {
     for (const row of rows.slice().reverse()) arrange(row, "down");
     for (const row of rows) arrange(row, "up");
   }
+  // Centre the starting household between siblings in the immediate view.
+  const origin = nodes.get(immediate);
+  if (origin) {
+    const row = rows.find((r) => r.includes(origin.home)),
+      others = row.filter((group) => group !== origin.home);
+    const mid = Math.floor(others.length / 2);
+    let x = mean(origin.home.map((n) => n.x));
+    function center(group) {
+      group.forEach((n, i) => (n.x = x + step * (i - (group.length - 1) / 2)));
+    }
+    for (const group of distinctHomes(origin.up.concat(origin.down))) {
+      const r = rows.find((groups) => groups.includes(group));
+      if (r.length === 1) center(group);
+    }
+    let left = origin.home[0].x,
+      right = origin.home.at(-1).x;
+    others.forEach((g, i) => {
+      if (i < mid) for (const n of g.slice().reverse()) n.x = left -= step + 24;
+      else for (const n of g) n.x = right += step + 24;
+    });
+    function distinctHomes(list) {
+      return new Set(list.map((n) => n.home));
+    }
+  }
   // A pair shares a junction only for children whose records link both parents.
   function line(edges, path, kind = "") {
     lines.push({ edges, path, kind });
@@ -193,7 +216,6 @@ export function mountAtlas(
   host,
   {
     data,
-    spatial = false,
     focus,
     home,
     avatar,
@@ -204,9 +226,17 @@ export function mountAtlas(
     choose,
     onSelect,
     state,
+    spatial = false,
+    decorate,
+    extended,
   },
 ) {
-  const { nodes, all, lines } = layout(data.people, data.links);
+  const { nodes, all, lines } = layout(
+    data.people,
+    data.links,
+    spatial,
+    spatial && !extended ? home : null,
+  );
   const start = nodes.get(home);
   let selected = nodes.get(focus) || start || all[0],
     route = false,
@@ -228,7 +258,9 @@ export function mountAtlas(
     icon(symbol) +
     "</button>";
   host.innerHTML =
-    '<div class="atlas" aria-label="Interactive family tree">' +
+    '<div class="atlas ' +
+    (spatial ? "planes" : "") +
+    '" aria-label="Interactive family tree">' +
     '<div class="viewport" tabindex="0" role="region" aria-label="Drag to pan. Pinch or use plus and minus to zoom. Arrow keys move the tree."><div class="world">' +
     '<svg aria-hidden="true" width="1" height="1">' +
     lines
@@ -277,14 +309,15 @@ export function mountAtlas(
     el.style.left = all[i].x + "px";
     el.style.top = all[i].y + "px";
   });
-  world.querySelectorAll("path").forEach((el, i) => (lines[i].el = el));
-  const anchor = start || nodes.get(state?.anchor) || selected;
-  const scene = spatial ? orbitScene(all, lines, anchor, host, icon, h) : null;
+  decorate?.(all, world);
+  world
+    .querySelectorAll(":scope > svg path")
+    .forEach((el, i) => (lines[i].el = el));
   const w = () => port.clientWidth,
     height = () => port.clientHeight;
   const initial = () =>
-    scene
-      ? Math.min(1.04, w() / 512, height() / 620)
+    spatial
+      ? Math.min(1, w() / 490, height() / 820) * (extended ? 0.87 : 1)
       : Math.min(1.06, w() / 425, height() / 590);
   const fit = () =>
     Math.min(
@@ -293,14 +326,12 @@ export function mountAtlas(
       (height() - 110) / (maxY - minY),
     );
   const aim = (n, z = initial()) => ({
-    x: scene ? n.local : n.x,
-    angle: scene ? n.plane.angle : 0,
-    y: n.y + 38 + ((sheet.offsetHeight || 0) - 52) / (2 * z),
+    x: spatial && !extended && n === start ? mean(n.home.map((p) => p.x)) : n.x,
+    y: spatial ? n.y : n.y + 38 + ((sheet.offsetHeight || 0) - 52) / (2 * z),
     z,
   });
   let camera = state?.id === selected.p.id ? state.camera : aim(selected);
   const snapshot = () => ({
-    anchor: anchor.p.id,
     id: selected.p.id,
     camera: { ...camera },
     open: !sheet.hidden,
@@ -313,8 +344,6 @@ export function mountAtlas(
   }
   $("[data-map=back]").disabled = true;
   function paint(next) {
-    next.angle ??= camera.angle;
-    scene?.project(next.angle);
     camera = next;
     const { x, y, z } = camera;
     world.style.transform =
@@ -328,7 +357,7 @@ export function mountAtlas(
     world.dataset.level =
       z < 0.34
         ? "overview"
-        : z < (scene ? 0.62 : 0.76)
+        : z < (spatial ? 0.61 : 0.76)
           ? "names"
           : z < 1.25
             ? "family"
@@ -336,7 +365,6 @@ export function mountAtlas(
   }
   function travel(to) {
     cancelAnimationFrame(frame);
-    to.angle ??= camera.angle;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches)
       return paint(to);
     const from = camera,
@@ -350,7 +378,6 @@ export function mountAtlas(
         f = u * u * (3 - 2 * u);
       const mix = (k) => from[k] + (to[k] - from[k]) * f;
       paint({
-        angle: mix("angle"),
         x: mix("x"),
         y: mix("y"),
         z: mix("z") / (1 + pull * 4 * f * (1 - f)),
@@ -455,8 +482,8 @@ export function mountAtlas(
     );
   }
   function bounds(list) {
-    const xs = list.map((n) => (scene ? n.px : n.x)),
-      ys = list.map((n) => (scene ? n.py : n.y));
+    const xs = list.map((n) => n.x),
+      ys = list.map((n) => n.y);
     const a = Math.min(...xs),
       b = Math.max(...xs),
       c = Math.min(...ys),
@@ -496,7 +523,6 @@ export function mountAtlas(
         remember();
         route = false;
         show(false);
-        if (scene) return travel(bounds(all));
         travel({
           x: (minX + maxX) / 2,
           y: (minY + maxY) / 2 - 24 / fit(),
@@ -561,31 +587,18 @@ export function mountAtlas(
       ? {
           x: (a.x + b.x) / 2,
           y: (a.y + b.y) / 2,
-          twist: Math.atan2(b.y - a.y, b.x - a.x),
           d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
         }
       : { ...a, d: 1 };
   }
   function pan(next) {
-    if (scene) {
-      const xs = all.map((n) => n.px),
-        ys = all.map((n) => n.py);
-      next.x = Math.max(
-        Math.min(...xs) - 80,
-        Math.min(Math.max(...xs) + 80, next.x),
-      );
-      next.y = Math.max(
-        Math.min(...ys) - 60,
-        Math.min(Math.max(...ys) + 130, next.y),
-      );
-      return paint(next);
-    }
     next.x = Math.max(minX, Math.min(maxX, next.x));
     next.y = Math.max(minY, Math.min(maxY, next.y));
     paint(next);
   }
   port.ondragstart = () => false;
   port.onpointerdown = (e) => {
+    if (e.target.closest(".plane-action")) return;
     if (e.button !== 0) return;
     cancelAnimationFrame(frame);
     if (!points.size) {
@@ -610,15 +623,7 @@ export function mountAtlas(
     }
     points.set(e.pointerId, pos);
     const now = gesture();
-    const next = zoomAt(now.d / old.d, now.x, now.y, old.x, old.y);
-    if (scene && points.size === 2) {
-      const delta = now.twist - old.twist;
-      next.angle = scene.clamp(
-        camera.angle +
-          (Math.atan2(Math.sin(delta), Math.cos(delta)) * 180) / Math.PI,
-      );
-    }
-    pan(next);
+    pan(zoomAt(now.d / old.d, now.x, now.y, old.x, old.y));
   };
   port.onpointerup =
     port.onpointercancel =
@@ -700,33 +705,16 @@ export function mountAtlas(
     }
     swipe = undefined;
   };
-  scene?.bind(
-    remember,
-    (angle) => {
-      cancelAnimationFrame(frame);
-      if (route) {
-        route = false;
-        show(false);
-      }
-      paint({ ...camera, angle });
-    },
-    (n) => {
-      if (!n) return;
-      remember();
-      route = false;
-      selected = n;
-      onSelect(n.p.id);
-      show(false);
-      travel(aim(n));
-    },
-  );
   observer = new ResizeObserver(() => paint(camera));
   observer.observe(port);
   show(false);
   paint(camera);
   return {
-    spatial,
     snapshot,
+    center(id) {
+      cancelAnimationFrame(frame);
+      paint(aim(nodes.get(id), camera.z));
+    },
     focus: (id) => select(nodes.get(id)),
     destroy() {
       observer.disconnect();

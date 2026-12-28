@@ -202,6 +202,9 @@ async function data(path, body, headers, out, site) {
     if (delegated && site !== adminSite) session = null;
     const admin = owner || (delegated && site === adminSite);
     db.exec(
+      "CREATE TABLE IF NOT EXISTS family_planes(anchor TEXT PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE, first TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE, second TEXT REFERENCES people(id) ON DELETE CASCADE, name TEXT NOT NULL)",
+    );
+    db.exec(
       "CREATE TABLE IF NOT EXISTS used_enrollments(digest TEXT PRIMARY KEY)",
     );
     db.exec(`CREATE TABLE IF NOT EXISTS album(id TEXT PRIMARY KEY,digest TEXT UNIQUE,bytes INTEGER,parts TEXT,preview TEXT,thumb TEXT,charged INTEGER,ready INTEGER DEFAULT 0,title TEXT,mime TEXT,revision INTEGER DEFAULT 0,faces TEXT DEFAULT '[]',caption TEXT DEFAULT '',taken TEXT DEFAULT '',place TEXT DEFAULT '');
@@ -399,6 +402,7 @@ async function data(path, body, headers, out, site) {
       if (path === "tree")
         return {
           ...tree(),
+          planes: all("SELECT * FROM family_planes"),
           startPerson: session.startPerson || null,
           preferenceKey: hash("family-view:" + (session.invitation || "owner")),
           admin,
@@ -987,6 +991,32 @@ async function data(path, body, headers, out, site) {
         return {};
       }
       check(admin, "Administrator access required", 403);
+      if (path === "plane") {
+        const anchor = str(body.anchor, 80);
+        check(person(anchor));
+        if (body.reset === true)
+          run("DELETE FROM family_planes WHERE anchor=?", anchor);
+        else {
+          const first = str(body.first, 80),
+            second = opt(body.second, 80) || null;
+          check(
+            person(first) && (!second || (first !== second && person(second))),
+            "Choose distinct founders",
+          );
+          run(
+            "INSERT OR REPLACE INTO family_planes(anchor,first,second,name) VALUES(?,?,?,?)",
+            anchor,
+            first,
+            second,
+            opt(body.name, 80),
+          );
+        }
+        audit(
+          body.reset ? "Reset family plane" : "Edited family plane",
+          anchor,
+        );
+        return {};
+      }
       if (path === "admin")
         return {
           owner,

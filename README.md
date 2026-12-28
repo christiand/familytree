@@ -69,9 +69,13 @@ Tap a person to highlight their immediate family. Double-tap for a closer view. 
 
 ### Explore branches in 3D
 
-**3D** is an optional prototype. **Tree** remains the opening layout. Drag to pan, pinch to zoom and twist with two fingers to turn the tree. The slider works with a single finger or the arrow keys. The menu beside the arrows shows the person anchoring each branch and the number of people assigned to it. Choose a name or tap an arrow to bring another branch forward. Search or tap a portrait to move to that person. **Back** restores the previous angle, position and zoom.
+**Tree** opens by default. Choose **3D** to start with your immediate family. Drag to pan and pinch to zoom. A coloured ring and branch button indicate another family with more relatives. Zoom in for the birth surname or family name and the number of other people in that family. Tap the button to turn to that family around the connecting person. Reduced motion skips the turn.
 
-The browser groups people using recorded relationships around your starting person. Partners with separate ancestry and siblings with families of their own can have their own layers. Each person appears once. Colours and counts are navigation aids. A dot can stand in for a relative behind someone else. Rotate or search to see their portrait. Changing your starting person can change the grouping. No family records are changed by this view.
+**Back** restores the previous family and camera. **Home** returns to the starting household. Tap the family name for history and a directory searchable by family or founder. The main search finds people across families. On a wider family view, tap the chevron beside a parent to hide or show descendants. Branches begin expanded. The browser remembers these choices locally for each viewer and starting person.
+
+Family views update from accepted relationships. The app follows a single known parent or a uniquely identified male parent, favouring biological parent links. When uncertain it keeps the known parents together. Each view includes descendants and their partners or co-parents. One person can appear in several views through the same record. Surnames label families and never establish relationships.
+
+Admins can open a wider family, tap its name and choose **Edit family** to name the view and choose one or two founders. **Use automatic grouping** clears that override. These shared settings live in SQLite and leave the underlying relationships unchanged.
 
 ## Add a relative
 
