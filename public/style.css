@@ -1928,7 +1928,7 @@ body:has(.expanded-map) {
   border: 0;
   background: var(--tone, #235b47);
   color: white;
-  max-width: 174px;
+  max-width: 152px;
   min-height: 40px;
   padding: 6px 10px;
   font-size: 14px;
@@ -1959,8 +1959,21 @@ body:has(.expanded-map) {
 .world .plane-action path {
   stroke: currentColor;
 }
+.planes .child-toggle {
+  transform: translate(16px, -53px);
+  border: 2px solid white;
+  border-radius: 24px;
+  min-width: 50px;
+  min-height: 44px;
+  padding: 4px 7px 4px 3px;
+  gap: 0;
+  font-size: 17px;
+}
+.planes .child-toggle.inward {
+  transform: translate(calc(-100% - 16px), -53px);
+}
 .planes .fold {
-  transform: translate(42px, -20px);
+  transform: translate(34px, -20px);
   min-width: 40px;
   border-radius: 22px;
   background: white;
@@ -1970,7 +1983,7 @@ body:has(.expanded-map) {
   gap: 0;
 }
 .world:is([data-level="names"], [data-level="overview"]) .gateway {
-  transform: translate(-80px, -24px);
+  transform: translate(-72px, -24px);
   width: 48px;
   height: 48px;
   border-radius: 50%;

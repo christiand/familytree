@@ -71,7 +71,7 @@ Tap a person to highlight their immediate family. Double-tap for a closer view. 
 
 **Tree** opens by default with your immediate family. A coloured ring and branch button indicate another family with more relatives. Zoom in for the birth surname or family name and the number of other people in that family. Tap the button to turn to that family around the connecting person. Reduced motion skips the turn.
 
-**Back** restores the previous family and camera. **Home** returns to the starting household. Tap the family name for history and a directory searchable by family or founder. The main search finds people across families. On a wider family view, tap the chevron beside a parent to hide or show descendants. Branches begin expanded. The browser remembers these choices locally for each viewer and starting person.
+**Back** restores the previous family and camera. **Home** returns to the starting household. Tap the family name for history and a directory searchable by family or founder. The main search finds people across families. On Home, tap the numbered chevron beside a sibling or child to show their children and co-parents. Tap again to hide them. On a wider family view, tap the chevron beside a parent to hide or show descendants. Wider family views begin expanded. The browser remembers these choices locally for each viewer and starting person.
 
 Family views update from accepted relationships. The app follows a single known parent or a uniquely identified male parent, favouring biological parent links. When uncertain it keeps the known parents together. Each view includes descendants and their partners or co-parents. One person can appear in several views through the same record. Surnames label families and never establish relationships.
 

@@ -94,6 +94,27 @@ export function familyPlanes(data, homeId) {
       ...down(homeId),
     ]),
   };
+  // On Home, reveal one generation at a time. Only bring in the other
+  // parents of these children, not their unrelated households.
+  const branches = new Map();
+  const candidates = new Set([...sibs(homeId), ...down(homeId)]);
+  for (const id of candidates) {
+    const children = down(id).filter((k) => !home.members.has(k));
+    if (!children.length) continue;
+    branches.set(id, children);
+    for (const child of children) candidates.add(child);
+  }
+  function household(open) {
+    const members = new Set(home.members);
+    for (const id of members) {
+      if (!open.has(id)) continue;
+      for (const child of branches.get(id) || []) {
+        members.add(child);
+        for (const parent of up(child)) members.add(parent);
+      }
+    }
+    return members;
+  }
   const planes = new Map([[home.key, home]]),
     byPerson = new Map();
   const overrides = new Map((data.planes || []).map((v) => [v.anchor, v]));
@@ -179,7 +200,7 @@ export function familyPlanes(data, homeId) {
     return dest;
   }
   function visible(plane, folded) {
-    if (plane === home) return home.members;
+    if (plane === home) return household(folded);
     const hidden = new Set(
       [...folded]
         .filter((id) => plane.blood.has(id))
@@ -198,7 +219,17 @@ export function familyPlanes(data, homeId) {
     for (const k of ids) for (const child of down(k)) ids.add(child);
     return [...ids].filter((k) => plane.members.has(k));
   }
-  return { people, home, planes, byPerson, gateway, visible, descendants, up };
+  return {
+    people,
+    home,
+    branches,
+    planes,
+    byPerson,
+    gateway,
+    visible,
+    descendants,
+    up,
+  };
 }
 
 export function mountPlanes(host, opts) {
@@ -220,15 +251,23 @@ export function mountPlanes(host, opts) {
   const entry = () => ({ key: current.key, saved: map.snapshot() });
   const storageKey = () =>
     preference + ".branches." + JSON.stringify([anchor, current.key]);
-  function draw(id, saved, reveal = false) {
+  function draw(id, saved, reveal = false, toggled) {
     const expanded = !!$(".expanded-map");
     map?.destroy();
-    folded = new Set();
-    try {
-      folded = new Set(JSON.parse(localStorage.getItem(storageKey()) || "[]"));
-    } catch {}
+    folded = toggled || new Set();
+    if (!toggled)
+      try {
+        folded = new Set(
+          JSON.parse(localStorage.getItem(storageKey()) || "[]"),
+        );
+      } catch {}
     visible = model.visible(current, folded);
-    if (reveal && !visible.has(id) && current.members.has(id)) {
+    if (
+      current !== home &&
+      reveal &&
+      !visible.has(id) &&
+      current.members.has(id)
+    ) {
       for (const k of folded)
         if (model.descendants(k, current).includes(id)) folded.delete(k);
       visible = model.visible(current, folded);
@@ -269,10 +308,20 @@ export function mountPlanes(host, opts) {
     $(".plane-back").onclick = () => back(trail.length - 1);
     $(".plane-home").onclick = () => turn(home, anchor);
   }
+  function rememberBranches() {
+    try {
+      localStorage.setItem(storageKey(), JSON.stringify([...folded]));
+    } catch {}
+  }
   function decorate(nodes, world) {
+    const start = nodes.find((n) => n.p.id === anchor);
     for (const n of nodes) {
       const id = n.p.id,
-        dest = model.gateway(id, current);
+        children = current === home && model.branches.get(id),
+        dest =
+          !children &&
+          !(current === home && !home.members.has(id) && n.up.length) &&
+          model.gateway(id, current);
       function button(cls, title, html, fn) {
         const b = document.createElement("button");
         b.type = "button";
@@ -312,6 +361,25 @@ export function mountPlanes(host, opts) {
         name.textContent = "Born " + birth(n.p);
         n.el.append(name);
       }
+      if (children) {
+        // Home starts compact, so the stored IDs here are open branches.
+        const open = folded.has(id);
+        const toggle = button(
+          n.x > start.x ? "child-toggle inward" : "child-toggle",
+          (open ? "Hide" : "Show") + " children of " + n.p.name,
+          icon(open ? "ChevronDown" : "ChevronRight") + children.length,
+          () => {
+            if (open) folded.delete(id);
+            else folded.add(id);
+            rememberBranches();
+            const zoom = map.snapshot().camera.z;
+            draw(anchor, null, false, folded);
+            if (!open) map.frameChildren(id, zoom);
+          },
+        );
+        toggle.setAttribute("aria-expanded", String(open));
+        continue;
+      }
       if (!current.blood?.has(id)) continue;
       const count = model.descendants(id, current).length;
       if (!count) continue;
@@ -323,10 +391,8 @@ export function mountPlanes(host, opts) {
         () => {
           if (closed) folded.delete(id);
           else folded.add(id);
-          try {
-            localStorage.setItem(storageKey(), JSON.stringify([...folded]));
-          } catch {}
-          draw(id);
+          rememberBranches();
+          draw(id, null, false, folded);
         },
       );
     }

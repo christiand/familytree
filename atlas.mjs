@@ -4,7 +4,7 @@ const unique = (a) => [...new Set(a)];
 
 // Lay out the complete graph once, independently of the viewer and camera.
 export function layout(people, links, spatial = false, immediate) {
-  const step = spatial ? 184 : 142,
+  const step = spatial ? 160 : 142,
     gap = spatial ? 280 : 210;
   const nodes = new Map(
     people.map((p) => [
@@ -97,7 +97,7 @@ export function layout(people, links, spatial = false, immediate) {
     let offset = 0;
     for (const { home, aim } of blocks) {
       const run = { items: [{ home, offset }], x: aim - offset };
-      offset += home.length * step + 26;
+      offset += home.length * step + (spatial ? 12 : 26);
       while (runs.length && runs.at(-1).x > run.x) {
         const prev = runs.pop();
         run.x =
@@ -133,9 +133,17 @@ export function layout(people, links, spatial = false, immediate) {
     let left = origin.home[0].x,
       right = origin.home.at(-1).x;
     others.forEach((g, i) => {
-      if (i < mid) for (const n of g.slice().reverse()) n.x = left -= step + 24;
-      else for (const n of g) n.x = right += step + 24;
+      // Keep co-parents one step apart so children use a single junction.
+      if (i < mid) {
+        left -= 12;
+        for (const n of g.slice().reverse()) n.x = left -= step;
+      } else {
+        right += 12;
+        for (const n of g) n.x = right += step;
+      }
     });
+    // Re-align the child rows after siblings settle on either side of Home.
+    for (const below of rows.slice(rows.indexOf(row) + 1)) arrange(below, "up");
     function distinctHomes(list) {
       return new Set(list.map((n) => n.home));
     }
@@ -751,6 +759,22 @@ export function mountAtlas(
   paint(camera);
   return {
     snapshot,
+    frameChildren(id, zoom) {
+      const parent = nodes.get(id);
+      const group = [parent, ...parent.down];
+      const xs = group.map((n) => n.x);
+      const span = Math.max(...xs) - Math.min(...xs) + 154;
+      const z = Math.min(
+        zoom,
+        Math.max(initial() * 0.8, w() / span),
+        height() / 530,
+      );
+      paint({
+        x: (Math.max(...xs) + Math.min(...xs)) / 2,
+        y: parent.y + 135,
+        z,
+      });
+    },
     center(id) {
       cancelAnimationFrame(frame);
       paint(aim(nodes.get(id), camera.z));

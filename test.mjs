@@ -84,6 +84,10 @@ data.planes = [{ anchor: "me", first: "grandB", name: "Other" }];
 assert.equal(familyPlanes(data, "me").byPerson.get("me").title, "Other");
 const demoModel = familyPlanes(sample(), "1");
 assert(!demoModel.gateway("2", demoModel.home));
+const opened = demoModel.visible(demoModel.home, new Set(["13"]));
+for (const id of ["13", "14", "16", "17"]) assert(opened.has(id));
+assert(!opened.has("15"));
+assert(!demoModel.visible(demoModel.home, new Set()).has("16"));
 const restored = parseGed(exportGed(sample())).people;
 assert.equal(restored.length, 24);
 assert.equal(restored[1].birthNative, "Елена Наумова");
@@ -156,6 +160,17 @@ try {
   ]);
   await p.waitForSelector(".plane-toolbar");
   await shot("tree-home");
+  const childToggle = p.locator('.child-toggle[aria-label*="Petar"]');
+  await childToggle.click();
+  assert.equal(await p.locator('.pin[aria-label^="Sofija"]').count(), 1);
+  assert.equal(await p.locator('.pin[aria-label^="Irena"]').count(), 1);
+  assert.equal(await p.locator('.pin[aria-label^="Martin"]').count(), 1);
+  assert.equal(await p.locator(".pin").count(), 11);
+  assert.equal(await childToggle.getAttribute("aria-expanded"), "true");
+  await p.click(".plane-home");
+  assert.equal(await p.locator(".pin").count(), 11);
+  await childToggle.click();
+  assert.equal(await p.locator(".pin").count(), 8);
   await p.waitForFunction(() =>
     [...document.querySelectorAll(".pin img")].every(
       (img) => img.naturalWidth > 0 && img.src.startsWith("blob:"),
