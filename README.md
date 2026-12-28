@@ -67,6 +67,12 @@ Tap a person to highlight their immediate family. Double-tap for a closer view. 
 
 **Family** shows the immediate family. Tap a relative to centre the tree on them. Each partner or co-parent appears in a separate group with their children. Swipe sideways to see siblings in birth order, with unknown years last. Only the selected person’s partners appear, with dashed outlines for former partners. Roles are relative to the highlighted person. Tap **View profile** for details, **Back** to retrace your steps, or **Return to me** to go home. **List** opens the original expandable branches. Use **People** to find someone, then **Centre tree here** on their profile.
 
+### Explore branches in 3D
+
+**3D** is an optional prototype. **Tree** remains the opening layout. Drag to pan, pinch to zoom and twist with two fingers to turn the tree. The slider works with a single finger or the arrow keys. The menu beside the arrows shows the person anchoring each branch and the number of people assigned to it. Choose a name or tap an arrow to bring another branch forward. Search or tap a portrait to move to that person. **Back** restores the previous angle, position and zoom.
+
+The browser groups people using recorded relationships around your starting person. Partners with separate ancestry and siblings with families of their own can have their own layers. Each person appears once. Colours and counts are navigation aids. A dot can stand in for a relative behind someone else. Rotate or search to see their portrait. Changing your starting person can change the grouping. No family records are changed by this view.
+
 ## Add a relative
 
 Open a profile and choose **Add relative → Child**. Enter a name or select an existing match. Check the suggested second parent, choose a different person or leave it unknown. Expand **Parent roles** for adoptive parents and stepparents. Only the name is required for a new child. Add optional birth details now or open the saved profile later for photos and facts.

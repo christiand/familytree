@@ -1837,3 +1837,136 @@ body:has(.expanded-map) {
     transition: none;
   }
 }
+
+/* The fourth layout shares search, profiles and the camera controls with Tree. */
+@media (max-width: 440px) {
+  .fc-switch button {
+    min-width: clamp(49px, 16vw, 70px);
+    padding-inline: 7px;
+  }
+  .fc-switch .demo-label {
+    margin-left: 0;
+  }
+}
+.spatial {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    #fffefa 0%,
+    #eef4eb 66%,
+    #dce9e1
+  );
+}
+.spatial .viewport {
+  bottom: 82px;
+  background-image: radial-gradient(#c7d7ce88 0.8px, transparent 1px);
+  background-size: 24px 24px;
+}
+.spatial .pin {
+  transform-origin: 50% 35px;
+  opacity: var(--fade);
+  transition: none;
+}
+.spatial .pin .avatar {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 5px var(--tint),
+    0 9px 16px #173b342e;
+}
+.spatial .pin.current .avatar {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 7px var(--tint),
+    0 0 0 13px color-mix(in srgb, var(--tint) 14%, transparent),
+    0 9px 18px #163d3540;
+}
+.spatial .pin span:not(.avatar) {
+  background: #fbfcf7e8;
+}
+.spatial .pin .pin-role {
+  color: var(--tint);
+}
+.spatial .pin.behind .pin-years,
+.spatial .pin.behind .pin-extra,
+.spatial .pin.distant .pin-role,
+.spatial .pin.distant .pin-name {
+  display: none;
+}
+.spatial .world:not([data-level="overview"]) .pin.distant .pin-short {
+  display: block;
+}
+.spatial .world[data-level="overview"] .pin:before {
+  background: var(--tint);
+}
+.spatial .world path {
+  stroke-width: 2.5;
+}
+.spatial .world .lit {
+  stroke-width: 4;
+}
+.spatial .map-sheet {
+  bottom: 87px;
+}
+.orbit-controls {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 3px 16px #224b391a;
+  border: 1px solid #dce5d9;
+  border-radius: 17px;
+  display: flex;
+  align-items: center;
+  width: min(455px, calc(100% - 20px));
+  padding: 4px;
+}
+.orbit-controls > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.orbit-controls button {
+  width: 44px;
+  height: 48px;
+  border: 0;
+  color: var(--tint);
+  padding: 0;
+}
+.orbit-controls button:disabled {
+  opacity: 0.22;
+}
+.orbit-controls select,
+.orbit-controls input {
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  padding: 0 6px;
+  margin: 0;
+  border: none;
+  background: none;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tint);
+  text-overflow: ellipsis;
+}
+.orbit-controls input {
+  accent-color: var(--tint);
+  touch-action: none;
+  cursor: ew-resize;
+}
+.spatial .pin.occluded:not(:focus-visible) {
+  visibility: hidden;
+}
+.spatial .pin.occluded:not(:focus-visible):before {
+  visibility: visible;
+  content: "";
+  position: absolute;
+  top: 23px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 0 3px white;
+}

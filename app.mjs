@@ -225,7 +225,7 @@ async function api(path, data) {
 }
 function login() {
   disposeAtlas();
-  mapState = null;
+  mapState = spatialState = null;
   d = null;
   dialog.close();
   dialog.innerHTML = "";
@@ -500,7 +500,7 @@ let centre,
 const uniqueIds = (values) => [...new Set(values)].filter((id) => P(id));
 function startFamily() {
   disposeAtlas();
-  mapState = null;
+  mapState = spatialState = null;
   familyTrail = [];
   preference = "family.start." + (demo ? "demo" : d.preferenceKey);
   let saved;
@@ -527,11 +527,12 @@ function setStart(id) {
   } catch {
     toast("Starting point saved for this visit only.");
   }
-  if (view === "atlas") {
+  if (isMap()) {
     centre = P(id)?.id || centre || defaultCentre();
     dialog.close();
-    if (atlas) atlas.focus(centre);
-    else results();
+    disposeAtlas();
+    mapState = spatialState = null;
+    results();
     return;
   }
   centreOn(P(id)?.id || centre || defaultCentre());
@@ -873,10 +874,12 @@ function familyPage() {
   );
 }
 
-let atlas, mapState;
+let atlas, mapState, spatialState;
+const isMap = () => view === "atlas" || view === "orbit";
 function disposeAtlas() {
   if (atlas) {
-    mapState = atlas.snapshot();
+    if (atlas.spatial) spatialState = atlas.snapshot();
+    else mapState = atlas.snapshot();
     atlas.destroy();
     atlas = null;
   }
@@ -908,7 +911,7 @@ function searchAtlas(text) {
 }
 function results() {
   disposeAtlas();
-  if (view === "atlas" && d.people.length) {
+  if (isMap() && d.people.length) {
     $("#expand").hidden = true;
     if (!starting && d.people.length > 1) {
       $("#results").innerHTML = pickStart();
@@ -926,7 +929,8 @@ function results() {
       years,
       icon: I,
       profile,
-      state: mapState,
+      spatial: view === "orbit",
+      state: view === "orbit" ? spatialState : mapState,
       choose: () => modal("Starting person", pickStart()),
       onSelect: (id) => (centre = id),
     });
@@ -1562,7 +1566,7 @@ async function refresh() {
 }
 function render() {
   disposeAtlas();
-  main.className = view === "atlas" ? "atlas-page" : "";
+  main.className = isMap() ? "atlas-page" : "";
   header.innerHTML =
     '<div class="wrap">' +
     btn("atlas", logo, "home") +
@@ -1577,7 +1581,8 @@ function render() {
           v,
           I(n) + t,
           view === v ||
-            (v === "atlas" && (view === "tree" || view === "family"))
+            (v === "atlas" &&
+              (view === "tree" || view === "family" || view === "orbit"))
             ? "active"
             : "",
         ),
@@ -1602,17 +1607,18 @@ function render() {
     gallery: "Gallery",
   }[view];
   main.innerHTML =
-    (view === "atlas" || view === "family" || view === "tree"
+    (isMap() || view === "family" || view === "tree"
       ? '<div class="fc-switch">' +
         '<div role="group" aria-label="Tree layout">' +
         btn("atlas", "Tree", view === "atlas" ? "chosen" : "") +
         btn("family", "Family", view === "family" ? "chosen" : "") +
         btn("tree", "List", view === "tree" ? "chosen" : "") +
+        btn("orbit", "3D", view === "orbit" ? "chosen" : "") +
         "</div>" +
         (demo ? '<span class="demo-label">Demo</span>' : "") +
         "</div>"
       : "") +
-    (view === "family" || view === "atlas"
+    (view === "family" || isMap()
       ? ""
       : '<div class="hero"><h1>' +
         title +
@@ -2590,7 +2596,7 @@ document.oninput = (e) => {
   if (e.target.type === "search") {
     query = e.target.value;
     if (atlas) return searchAtlas(query);
-    if (view === "atlas" && $("#startSearch")) {
+    if (isMap() && $("#startSearch")) {
       $("#startSearch").value = query;
       $("#startOptions").innerHTML = startOptions(query);
       return;
@@ -2812,7 +2818,7 @@ document.onclick = (e) => {
       }
       case "locate":
       case "centre":
-        if (a === "centre" && view !== "family" && view !== "atlas") {
+        if (a === "centre" && view !== "family" && !isMap()) {
           dialog.close();
           view = "atlas";
           query = "";
@@ -2825,7 +2831,7 @@ document.onclick = (e) => {
           window.scrollTo(0, 0);
           return;
         }
-        if (view === "atlas" && atlas) {
+        if (isMap() && atlas) {
           dialog.close();
           const input = $(".search input");
           input.value = query = "";
@@ -2843,6 +2849,7 @@ document.onclick = (e) => {
         return;
       case "setStart":
         return setStart(k);
+      case "orbit":
       case "atlas":
       case "family":
         view = a;

@@ -1,3 +1,4 @@
+import { branches } from "./orbit.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
 import { readFileSync, mkdtempSync, cpSync, symlinkSync } from "node:fs";
@@ -16,6 +17,30 @@ const graph = layout(synthetic, edges);
 assert.equal(new Set(graph.all.map((n) => [n.x, n.y].join(","))).size, 200);
 for (const { a, b } of edges)
   assert(graph.nodes.get(a).y < graph.nodes.get(b).y);
+const layers = branches(graph.all, graph.nodes.get("20"));
+assert.equal(new Set(layers.flatMap((g) => g.members)).size, 200);
+const cross = layout(
+  ["me", "parentA", "parentB", "grandA", "grandB", "mate", "inlaw"].map(
+    (id) => ({ id }),
+  ),
+  [
+    ...[
+      ["parentA", "me"],
+      ["parentB", "me"],
+      ["grandA", "parentA"],
+      ["grandB", "parentB"],
+      ["inlaw", "mate"],
+    ].map(([a, b]) => ({ a, b, kind: "Parent" })),
+    { a: "me", b: "mate", kind: "Spouse" },
+  ],
+);
+branches(cross.all, cross.nodes.get("me"));
+const plane = (id) => cross.nodes.get(id).plane;
+assert.notEqual(plane("parentA"), plane("parentB"));
+assert.equal(plane("grandA"), plane("parentA"));
+assert.equal(plane("grandB"), plane("parentB"));
+assert.equal(plane("mate"), plane("inlaw"));
+assert.notEqual(plane("mate"), plane("me"));
 const restored = parseGed(exportGed(sample())).people;
 assert.equal(restored.length, 24);
 assert.equal(restored[1].birthNative, "Елена Наумова");
@@ -125,6 +150,34 @@ try {
   await p.mouse.up();
   assert.notEqual(await camera(), beforeDrag);
   await action("back");
+  assert.equal(await camera(), beforeDrag);
+  // The interactive flat tree is still the default. Each camera has its own history.
+  assert.equal(await p.locator(".fc-switch .chosen").innerText(), "Tree");
+  await p.click('[data-action="orbit"]');
+  const dial = p.locator(".orbit-controls input");
+  const front = await dial.inputValue();
+  assert.equal(await p.locator(".pin").count(), 24);
+  assert.equal(await p.locator(".orbit-controls option").count(), 5);
+  await shot("3d");
+  await p.click('[aria-label="Next branch"]');
+  assert.notEqual(await dial.inputValue(), front);
+  await action("back");
+  assert.equal(await dial.inputValue(), front);
+  await dial.focus();
+  await p.keyboard.press("ArrowLeft");
+  assert.notEqual(await dial.inputValue(), front);
+  await action("home");
+  assert.equal(await dial.inputValue(), front);
+  await p.fill("[type=search]", "Nikola Petrov");
+  await p.click("#mapMatches .person");
+  assert.notEqual(await dial.inputValue(), front);
+  await action("profile");
+  await p.waitForSelector(".bio");
+  await p.keyboard.press("Escape");
+  await action("close");
+  await action("home");
+  await p.click(".fc-switch [data-action=atlas]");
+  assert.equal(await p.locator(".orbit-controls").count(), 0);
   assert.equal(await camera(), beforeDrag);
   await p.click(".fc-switch [data-action=family]");
 

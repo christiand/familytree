@@ -1,3 +1,4 @@
+import { orbitScene } from "./orbit.mjs";
 import { types } from "./types.mjs";
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const unique = (a) => [...new Set(a)];
@@ -192,6 +193,7 @@ export function mountAtlas(
   host,
   {
     data,
+    spatial = false,
     focus,
     home,
     avatar,
@@ -276,9 +278,14 @@ export function mountAtlas(
     el.style.top = all[i].y + "px";
   });
   world.querySelectorAll("path").forEach((el, i) => (lines[i].el = el));
+  const anchor = start || nodes.get(state?.anchor) || selected;
+  const scene = spatial ? orbitScene(all, lines, anchor, host, icon, h) : null;
   const w = () => port.clientWidth,
     height = () => port.clientHeight;
-  const initial = () => Math.min(1.06, w() / 425, height() / 590);
+  const initial = () =>
+    scene
+      ? Math.min(1.04, w() / 512, height() / 620)
+      : Math.min(1.06, w() / 425, height() / 590);
   const fit = () =>
     Math.min(
       1.25,
@@ -286,12 +293,14 @@ export function mountAtlas(
       (height() - 110) / (maxY - minY),
     );
   const aim = (n, z = initial()) => ({
-    x: n.x,
+    x: scene ? n.local : n.x,
+    angle: scene ? n.plane.angle : 0,
     y: n.y + 38 + ((sheet.offsetHeight || 0) - 52) / (2 * z),
     z,
   });
   let camera = state?.id === selected.p.id ? state.camera : aim(selected);
   const snapshot = () => ({
+    anchor: anchor.p.id,
     id: selected.p.id,
     camera: { ...camera },
     open: !sheet.hidden,
@@ -304,6 +313,8 @@ export function mountAtlas(
   }
   $("[data-map=back]").disabled = true;
   function paint(next) {
+    next.angle ??= camera.angle;
+    scene?.project(next.angle);
     camera = next;
     const { x, y, z } = camera;
     world.style.transform =
@@ -317,7 +328,7 @@ export function mountAtlas(
     world.dataset.level =
       z < 0.34
         ? "overview"
-        : z < 0.76
+        : z < (scene ? 0.62 : 0.76)
           ? "names"
           : z < 1.25
             ? "family"
@@ -325,6 +336,7 @@ export function mountAtlas(
   }
   function travel(to) {
     cancelAnimationFrame(frame);
+    to.angle ??= camera.angle;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches)
       return paint(to);
     const from = camera,
@@ -338,6 +350,7 @@ export function mountAtlas(
         f = u * u * (3 - 2 * u);
       const mix = (k) => from[k] + (to[k] - from[k]) * f;
       paint({
+        angle: mix("angle"),
         x: mix("x"),
         y: mix("y"),
         z: mix("z") / (1 + pull * 4 * f * (1 - f)),
@@ -442,8 +455,8 @@ export function mountAtlas(
     );
   }
   function bounds(list) {
-    const xs = list.map((n) => n.x),
-      ys = list.map((n) => n.y);
+    const xs = list.map((n) => (scene ? n.px : n.x)),
+      ys = list.map((n) => (scene ? n.py : n.y));
     const a = Math.min(...xs),
       b = Math.max(...xs),
       c = Math.min(...ys),
@@ -483,6 +496,7 @@ export function mountAtlas(
         remember();
         route = false;
         show(false);
+        if (scene) return travel(bounds(all));
         travel({
           x: (minX + maxX) / 2,
           y: (minY + maxY) / 2 - 24 / fit(),
@@ -547,11 +561,25 @@ export function mountAtlas(
       ? {
           x: (a.x + b.x) / 2,
           y: (a.y + b.y) / 2,
+          twist: Math.atan2(b.y - a.y, b.x - a.x),
           d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
         }
       : { ...a, d: 1 };
   }
   function pan(next) {
+    if (scene) {
+      const xs = all.map((n) => n.px),
+        ys = all.map((n) => n.py);
+      next.x = Math.max(
+        Math.min(...xs) - 80,
+        Math.min(Math.max(...xs) + 80, next.x),
+      );
+      next.y = Math.max(
+        Math.min(...ys) - 60,
+        Math.min(Math.max(...ys) + 130, next.y),
+      );
+      return paint(next);
+    }
     next.x = Math.max(minX, Math.min(maxX, next.x));
     next.y = Math.max(minY, Math.min(maxY, next.y));
     paint(next);
@@ -582,7 +610,15 @@ export function mountAtlas(
     }
     points.set(e.pointerId, pos);
     const now = gesture();
-    pan(zoomAt(now.d / old.d, now.x, now.y, old.x, old.y));
+    const next = zoomAt(now.d / old.d, now.x, now.y, old.x, old.y);
+    if (scene && points.size === 2) {
+      const delta = now.twist - old.twist;
+      next.angle = scene.clamp(
+        camera.angle +
+          (Math.atan2(Math.sin(delta), Math.cos(delta)) * 180) / Math.PI,
+      );
+    }
+    pan(next);
   };
   port.onpointerup =
     port.onpointercancel =
@@ -664,11 +700,32 @@ export function mountAtlas(
     }
     swipe = undefined;
   };
+  scene?.bind(
+    remember,
+    (angle) => {
+      cancelAnimationFrame(frame);
+      if (route) {
+        route = false;
+        show(false);
+      }
+      paint({ ...camera, angle });
+    },
+    (n) => {
+      if (!n) return;
+      remember();
+      route = false;
+      selected = n;
+      onSelect(n.p.id);
+      show(false);
+      travel(aim(n));
+    },
+  );
   observer = new ResizeObserver(() => paint(camera));
   observer.observe(port);
   show(false);
   paint(camera);
   return {
+    spatial,
     snapshot,
     focus: (id) => select(nodes.get(id)),
     destroy() {
