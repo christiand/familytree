@@ -293,15 +293,15 @@ export function mountPlanes(host, opts) {
     bar.className = "plane-toolbar";
     bar.style.setProperty("--tone", current.color);
     bar.innerHTML =
-      '<button class="plane-back">' +
+      '<button class="plane-back" aria-label="Back">' +
       icon("ArrowLeft") +
-      'Back</button><button class="plane-menu" aria-label="Browse families"><span>' +
+      '<span>Back</span></button><button class="plane-menu" aria-label="Browse families"><span>' +
       h(current.title) +
       "</span>" +
       icon("ChevronDown") +
-      '</button><button class="plane-home">' +
+      '</button><button class="plane-home" aria-label="Home">' +
       icon("House") +
-      "Home</button>";
+      "<span>Home</span></button>";
     $(".atlas").prepend(bar);
     $(".plane-menu").onclick = menu;
     $(".plane-back").disabled = !trail.length;

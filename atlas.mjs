@@ -343,7 +343,7 @@ export function mountAtlas(
     '<div class="map-scale">' +
     control("in", "Plus", "Zoom in") +
     control("out", "Minus", "Zoom out") +
-    '<button type="button" data-map="fit" aria-label="Fit all" title="Fit all">Fit</button>' +
+    '<button type="button" data-map="fit" aria-label="Fit all" title="Fit all"><span>Fit</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14m18-14v14M6 12h12M9 9l-3 3 3 3m6-6 3 3-3 3"/></svg></button>' +
     control("expandMap", "Maximize", "Full screen") +
     "</div>" +
     '<div class="map-sheet" hidden aria-live="polite"></div></div>';
@@ -469,7 +469,7 @@ export function mountAtlas(
       for (const e of selected.edges)
         close.set(other(e, selected), relation(e, selected));
     }
-    if (start && close.has(start) && selected !== start)
+    if (!route && start && close.has(start) && selected !== start)
       close.set(start, close.get(start) ? close.get(start) + " · You" : "You");
     for (const n of all) {
       n.el.classList.toggle("current", n === selected);
@@ -500,15 +500,18 @@ export function mountAtlas(
         : "No recorded connection yet.";
     }
     sheet.innerHTML =
-      '<div class="grip"></div><div class="map-bio"><button type="button" data-map="profile">' +
+      '<div class="grip"></div><div class="map-bio"><button type="button" data-map="profile" title="View profile">' +
       avatar(selected.p) +
       "<span><strong>" +
       h(selected.p.name) +
       "</strong><small>" +
       years(selected.p) +
-      " · View profile</small></span>" +
+      '<span class="profile-hint"> · View profile</span></small></span>' +
       icon("ChevronRight") +
       "</button>" +
+      (start && selected !== start
+        ? control("details", "ChevronDown", "Connection options")
+        : "") +
       control("close", "X", "Dismiss details") +
       "</div>" +
       (start && selected !== start
@@ -517,6 +520,13 @@ export function mountAtlas(
           "</button>"
         : "") +
       (route ? '<div class="map-path">' + trail + "</div>" : "");
+    setDetails(route);
+  }
+  function setDetails(open) {
+    sheet.classList.toggle("more", open);
+    sheet
+      .querySelector("[data-map=details]")
+      ?.setAttribute("aria-expanded", String(open));
   }
   function select(n, zoom = false) {
     if (!n) return;
@@ -590,6 +600,9 @@ export function mountAtlas(
       case "close":
         route = false;
         show(false);
+        break;
+      case "details":
+        setDetails(!sheet.classList.contains("more"));
         break;
       case "profile":
         profile(selected.p.id);
@@ -734,7 +747,10 @@ export function mountAtlas(
     lastTap = now;
   };
   let swipe;
+  const suppressSwipeClick = (ev) => ev.stopPropagation();
   sheet.onpointerdown = (e) => {
+    // A fresh tap after a swipe must still activate the revealed action.
+    sheet.removeEventListener("click", suppressSwipeClick, true);
     swipe = e.clientY;
     (e.target.closest("button") || sheet).setPointerCapture(e.pointerId);
   };
@@ -742,14 +758,19 @@ export function mountAtlas(
   sheet.onpointerup = (e) => {
     if (swipe === undefined || e.target.closest(".map-path")) return;
     if (Math.abs(e.clientY - swipe) > 36) {
-      sheet.addEventListener(
-        "click",
-        (ev) => {
-          ev.stopPropagation();
-        },
-        { capture: true, once: true, signal: AbortSignal.timeout(400) },
-      );
-      command(e.clientY > swipe ? "close" : "profile");
+      sheet.addEventListener("click", suppressSwipeClick, {
+        capture: true,
+        once: true,
+        signal: AbortSignal.timeout(400),
+      });
+      if (e.clientY > swipe) command("close");
+      else if (
+        matchMedia("(max-width:760px)").matches &&
+        sheet.querySelector("[data-map=details]") &&
+        !sheet.classList.contains("more")
+      )
+        setDetails(true);
+      else command("profile");
     }
     swipe = undefined;
   };

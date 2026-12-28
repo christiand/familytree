@@ -1595,6 +1595,13 @@ function render() {
       )
       .join("") +
     "</nav>" +
+    (isMap()
+      ? '<div class="phone-tools">' +
+        icon("layouts", "Layers", "Tree layout") +
+        icon("findPerson", "Search", "Search family") +
+        (demo ? "" : icon("quickAdd", "Plus", d.admin ? "Add" : "Contribute")) +
+        "</div>"
+      : "") +
     (demo
       ? '<a href="/" class="exit-demo">' + I("ArrowLeft") + "Exit demo</a>"
       : btn(
@@ -1603,10 +1610,19 @@ function render() {
             "<span>" +
             (d.admin ? "Admin" : "Member") +
             "</span>" +
-            I("ChevronDown"),
+            I("ChevronDown") +
+            '<span class="phone-menu">' +
+            I("Menu") +
+            "</span>",
           "account",
         )) +
     "</div>";
+  if (isMap()) {
+    toggleLayouts(false);
+    header
+      .querySelector(".account")
+      ?.setAttribute("aria-label", d.admin ? "Admin menu" : "Member menu");
+  }
   let title = {
     tree: ascending ? "Ancestors" : "Family tree",
     people: "People",
@@ -1644,6 +1660,9 @@ function render() {
             " branches") +
         "</div></div>") +
     '<div class="tools">' +
+    (isMap()
+      ? icon("stopSearch", "X", "Close search", "", "close-search")
+      : "") +
     (view !== "gallery"
       ? '<label class="search">' +
         I("Search") +
@@ -2698,12 +2717,58 @@ document.onsubmit = (e) => {
     }
   });
 };
+function closeTreeSearch() {
+  if (!main.classList.contains("finding")) return;
+  main.classList.remove("finding");
+  $(".search input").value = query = "";
+  if (atlas) searchAtlas("");
+}
+function toggleLayouts(open) {
+  main.classList.toggle("layouts-open", open);
+  header
+    .querySelector("[data-action=layouts]")
+    ?.setAttribute("aria-expanded", String(open));
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || dialog.open) return;
+  if (main.classList.contains("finding")) {
+    closeTreeSearch();
+    header.querySelector("[data-action=findPerson]")?.focus();
+  } else if (main.classList.contains("layouts-open")) {
+    toggleLayouts(false);
+    header.querySelector("[data-action=layouts]")?.focus();
+  }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (
+    main.classList.contains("layouts-open") &&
+    !e.target.closest(".fc-switch,[data-action=layouts]")
+  )
+    toggleLayouts(false);
+  if (
+    main.classList.contains("finding") &&
+    !e.target.closest(".tools,#mapMatches,dialog")
+  )
+    closeTreeSearch();
+});
 document.onclick = (e) => {
   let el = e.target.closest("[data-action]");
   if (!el) return;
   let { action: a, id: k } = el.dataset;
   execute(async () => {
     switch (a) {
+      case "layouts":
+        toggleLayouts(!main.classList.contains("layouts-open"));
+        if (main.classList.contains("layouts-open"))
+          $(".fc-switch .chosen").focus();
+        return;
+      case "findPerson":
+        main.classList.add("finding");
+        $(".search input").focus();
+        return;
+      case "stopSearch":
+        closeTreeSearch();
+        return;
       case "storage":
         return usage(true);
       case "cap":
@@ -2842,6 +2907,7 @@ document.onclick = (e) => {
           input.value = query = "";
           input.blur();
           searchAtlas("");
+          closeTreeSearch();
           return atlas.focus(k);
         }
         return centreOn(k, true, el);
@@ -2946,6 +3012,7 @@ document.onclick = (e) => {
         await api("logout", {});
         login();
         break;
+      case "quickAdd":
       case "add":
         choose();
         break;

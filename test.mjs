@@ -150,7 +150,7 @@ try {
     if (new URL(r.url()).pathname.startsWith("/api/")) requests.push(r.url());
   });
   await p.click('a[href="/demo"]');
-  await p.waitForSelector(".demo-label");
+  await p.waitForSelector(".exit-demo");
   await p.waitForSelector(".pin.current");
   await p.emulateMedia({ reducedMotion: "reduce" });
   assert.deepEqual(await p.locator(".fc-switch button").allTextContents(), [
@@ -160,6 +160,14 @@ try {
   ]);
   await p.waitForSelector(".plane-toolbar");
   await shot("tree-home");
+  assert((await p.locator(".viewport").boundingBox()).height >= 680);
+  assert.equal(await p.locator(".fc-switch").isVisible(), false);
+  const searchByName = async (name) => {
+    await p.waitForSelector("[type=search]", { state: "attached" });
+    if (!(await p.locator("[type=search]").isVisible()))
+      await click("findPerson");
+    await p.fill("[type=search]", name);
+  };
   const childToggle = p.locator('.child-toggle[aria-label*="Petar"]');
   await childToggle.click();
   assert.equal(await p.locator('.pin[aria-label^="Sofija"]').count(), 1);
@@ -190,10 +198,20 @@ try {
   await p.click(".plane-home");
   assert.equal(await camera(), initialCamera);
   await p.locator(".gateway").first().click();
-  await p.fill("[type=search]", "Stefan Petrov");
+  await searchByName("Stefan Petrov");
   await p.click("#mapMatches .person");
   await p.waitForSelector(".map-sheet:not([hidden])");
   assert.match(await p.locator(".map-sheet").innerText(), /Stefan Petrov/);
+  assert((await p.locator(".map-sheet").boundingBox()).height <= 48);
+  assert.equal(await p.locator("[data-map=route]").isVisible(), false);
+  await action("details");
+  assert(await p.locator("[data-map=route]").isVisible());
+  await action("details");
+  const pane = await p.locator(".map-sheet").boundingBox();
+  await p.mouse.move(pane.x + 60, pane.y + 24);
+  await p.mouse.down();
+  await p.mouse.move(pane.x + 60, pane.y - 45, { steps: 4 });
+  await p.mouse.up();
   await action("route");
   await p.waitForSelector(".map-path");
   assert.match(await p.locator(".map-path").innerText(), /Aleksandar/);
@@ -205,6 +223,7 @@ try {
   assert.equal(await camera(), initialCamera);
   await action("expandMap");
   await p.waitForSelector(".expanded-map");
+  assert((await p.locator(".viewport").boundingBox()).height >= 840);
   await action("expandMap");
   assert.deepEqual(await coords(), positions);
   const box = await p.locator(".viewport").boundingBox();
@@ -234,17 +253,19 @@ try {
   await p.click(".plane-home");
   await p.locator(".gateway").first().click();
   assert.equal(await p.locator(".pin").count(), collapsed);
-  await p.fill("[type=search]", "Stefan Petrov");
+  await searchByName("Stefan Petrov");
   await p.click("#mapMatches .person");
   await p.waitForSelector(".map-sheet:not([hidden])");
   await action("profile");
   await p.waitForSelector(".bio");
   await p.keyboard.press("Escape");
   await p.click(".plane-home");
+  await click("layouts");
   await p.click(".fc-switch [data-action=family]");
   await p.click(".fc-switch [data-action=atlas]");
   assert.equal(await p.locator(".plane-toolbar").count(), 1);
   assert.equal(await camera(), beforeDrag);
+  await click("layouts");
   await p.click(".fc-switch [data-action=family]");
 
   await shot("demo");
@@ -320,7 +341,7 @@ try {
   assert.match(await p.locator(".bio").innerText(), /Markovska, Trajkovska/);
   await shot("names");
   await p.keyboard.press("Escape");
-  await p.fill("[type=search]", "Stefan Petrov");
+  await searchByName("Stefan Petrov");
   await click("profile");
   assert.equal(
     await p
@@ -349,14 +370,16 @@ try {
   );
   legacy.close();
   await p.reload();
-  await p.fill("[type=search]", "Naumova");
+  await searchByName("Naumova");
   await click("profile");
   await click("edit");
   await p.click("[data-id=profile]");
   assert.equal(await p.inputValue("[name=aliases]"), "Elena Naumova");
   assert.equal(await p.inputValue("[name=birthName]"), "");
   await p.keyboard.press("Escape");
-  await p.fill("[type=search]", "");
+  await searchByName("");
+  await click("stopSearch");
+  await click("layouts");
   await click("tree");
   const group = (id) =>
     p.locator(
@@ -396,7 +419,7 @@ try {
   await p.click(".back");
   await p.setViewportSize({ width: 1220, height: 880 });
   await shot("wide");
-  await p.fill("[type=search]", "Александар");
+  await searchByName("Александар");
   assert.equal(await p.locator(".person").count(), 1);
   await click("profile");
   await click("edit");
@@ -649,7 +672,7 @@ try {
     );
   }
   await p.reload();
-  await p.fill("[type=search]", "Stefan Petrov");
+  await searchByName("Stefan Petrov");
   await click("profile");
   await p.click("dialog .ancestors");
   for (const id of [3, 4]) await p.click('.toggle[data-id="' + id + '"]');
@@ -662,7 +685,7 @@ try {
   assert.ok((await visible()).includes("18"));
   await p.click(".back");
   assert.deepEqual(await ids(2), ["3", "5"]);
-  await p.fill("[type=search]", "Elena Naumova");
+  await searchByName("Elena Naumova");
   await click("profile");
   await click("edit");
   await p.click("[data-id=profile]");
