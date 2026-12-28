@@ -1541,8 +1541,29 @@ family-generation {
 .world .coparent {
   stroke-dasharray: 6 5;
 }
-.world .lit {
-  stroke: #287756;
+.world path[data-tone="0"] {
+  --branch-color: #47876e;
+  --active-color: #175b42;
+}
+.world path[data-tone="1"] {
+  --branch-color: #ba7751;
+  --active-color: #964320;
+}
+.world path[data-tone="2"] {
+  --branch-color: #5883ae;
+  --active-color: #235789;
+}
+.world path[data-tone="3"] {
+  --branch-color: #936f99;
+  --active-color: #713c7c;
+}
+.world path[data-tone] {
+  stroke: var(--branch-color);
+  stroke-width: 2.5;
+}
+.world .lit,
+.world path[data-tone].lit {
+  stroke: var(--active-color, #287756);
   stroke-width: 3.5;
 }
 .pin {

@@ -13,6 +13,37 @@ const edges = synthetic.slice(2, -1).flatMap(({ id }, i) => {
   const a = 2 * Math.floor(i / 6);
   return [a, a + 1].map((x) => ({ a: String(x), b: id, kind: "Parent" }));
 });
+// Adjacent families must remain distinguishable even where their spans overlap.
+for (const spatial of [false, true]) {
+  const { lines } = layout(synthetic, edges, spatial);
+  const rows = new Map();
+  for (const {
+    path,
+    tone,
+    edges: [edge],
+  } of lines.filter((l) => l.tone !== undefined)) {
+    const y = Number(path.match(/V([^H]+)/)[1]);
+    const { b } = edge;
+    const a = Number(path.slice(1).split(" ")[0]);
+    if (!rows.has(b.y)) rows.set(b.y, new Map());
+    const row = rows.get(b.y);
+    if (!row.has(a)) row.set(a, { y, tone, left: b.x, right: b.x });
+    const run = row.get(a);
+    assert.equal(run.y, y);
+    assert.equal(run.tone, tone);
+    run.left = Math.min(run.left, b.x, a);
+    run.right = Math.max(run.right, b.x, a);
+  }
+  assert(rows.size > 0);
+  for (const row of rows.values()) {
+    const runs = [...row.values()].sort((a, b) => a.left - b.left);
+    for (const [i, run] of runs.entries()) {
+      if (i) assert.notEqual(run.tone, runs[i - 1].tone);
+      for (const older of runs.slice(0, i))
+        if (older.right >= run.left) assert.notEqual(older.y, run.y);
+    }
+  }
+}
 const graph = layout(synthetic, edges);
 assert.equal(new Set(graph.all.map((n) => [n.x, n.y].join(","))).size, 200);
 for (const { a, b } of edges)

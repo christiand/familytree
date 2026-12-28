@@ -141,8 +141,8 @@ export function layout(people, links, spatial = false, immediate) {
     }
   }
   // A pair shares a junction only for children whose records link both parents.
-  function line(edges, path, kind = "") {
-    lines.push({ edges, path, kind });
+  function line(edges, path, kind = "", tone) {
+    lines.push({ edges, path, kind, tone });
   }
   for (const e of peers) {
     const { a, b, k } = e;
@@ -154,6 +154,9 @@ export function layout(people, links, spatial = false, immediate) {
         : "M" + a.x + " " + a.y + "v-55H" + b.x + "V" + b.y;
     line([e], path, k >= 7 ? "sibling" : k >= 5 ? "former" : "partner");
   }
+  // Children with the same junction share a horizontal run. Measure the full
+  // span before routing so a distant sibling cannot extend into another run.
+  const runsByRow = new Map();
   for (const n of all) {
     const parents = unique(n.up);
     if (!parents.length) continue;
@@ -171,12 +174,48 @@ export function layout(people, links, spatial = false, immediate) {
     for (const p of pair ? [parents[0]] : parents) {
       const x = pair ? mean(parents.map((p) => p.x)) : p.x;
       const group = pair ? edges : edges.filter((e) => e.a === p);
-      const y = n.y - 73;
-      line(
-        group,
-        "M" + x + " " + p.y + "V" + y + "H" + n.x + "V" + n.y,
-        group.every((e) => e.k !== 0) ? "social" : "",
+      const key = JSON.stringify(
+        (pair ? parents : [p]).map((node) => node.p.id).sort(),
       );
+      if (!runsByRow.has(n.y)) runsByRow.set(n.y, new Map());
+      const row = runsByRow.get(n.y);
+      if (!row.has(key))
+        row.set(key, { x, top: p.y, left: x, right: x, children: [] });
+      const run = row.get(key);
+      run.left = Math.min(run.left, n.x);
+      run.right = Math.max(run.right, n.x);
+      run.children.push({ n, group });
+    }
+  }
+  for (const [bottom, row] of runsByRow) {
+    const runs = [...row.values()].sort((a, b) => a.left - b.left || a.x - b.x);
+    // Reuse a height only after its last run has ended. Stagger neighbours
+    // even when their spans are disjoint, keeping generation positions fixed.
+    const ends = [];
+    let previous = -1;
+    for (const run of runs) {
+      let lane = 0;
+      while (lane === previous || ends[lane] >= run.left - 12) lane++;
+      ends[lane] = run.right;
+      previous = run.lane = lane;
+    }
+    const spacing = Math.min(
+      20,
+      (spatial ? 36 : 24) / Math.max(1, ends.length - 1),
+    );
+    for (const [index, run] of runs.entries()) {
+      const y =
+        bottom -
+        (spatial ? 80 : 73) +
+        (run.lane - (ends.length - 1) / 2) * spacing;
+      for (const { n, group } of run.children) {
+        line(
+          group,
+          "M" + run.x + " " + run.top + "V" + y + "H" + n.x + "V" + bottom,
+          group.every((e) => e.k !== 0) ? "social" : "",
+          index % 4,
+        );
+      }
     }
   }
   return { nodes, all, lines };
@@ -310,9 +349,10 @@ export function mountAtlas(
     el.style.top = all[i].y + "px";
   });
   decorate?.(all, world);
-  world
-    .querySelectorAll(":scope > svg path")
-    .forEach((el, i) => (lines[i].el = el));
+  world.querySelectorAll(":scope > svg path").forEach((el, i) => {
+    lines[i].el = el;
+    if (lines[i].tone !== undefined) el.dataset.tone = lines[i].tone;
+  });
   const w = () => port.clientWidth,
     height = () => port.clientHeight;
   const initial = () =>
