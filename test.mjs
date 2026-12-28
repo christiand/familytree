@@ -149,25 +149,32 @@ try {
   await p.waitForSelector(".demo-label");
   await p.waitForSelector(".pin.current");
   await p.emulateMedia({ reducedMotion: "reduce" });
-  await shot("atlas");
+  assert.deepEqual(await p.locator(".fc-switch button").allTextContents(), [
+    "Tree",
+    "Family",
+    "List",
+  ]);
+  await p.waitForSelector(".plane-toolbar");
+  await shot("tree-home");
   await p.waitForFunction(() =>
     [...document.querySelectorAll(".pin img")].every(
       (img) => img.naturalWidth > 0 && img.src.startsWith("blob:"),
     ),
   );
-  assert.equal(await p.locator(".pin").count(), 24);
+  assert.equal(await p.locator(".pin").count(), 8);
   const coords = () =>
     p.locator(".pin").evaluateAll((els) => els.map((n) => n.style.cssText));
   const positions = await coords();
-  assert.equal(new Set(positions).size, 24);
+  assert.equal(new Set(positions).size, 8);
   const camera = () => p.locator(".world").evaluate((el) => el.style.transform);
   const initialCamera = await camera();
   const action = (key) => p.click('[data-map="' + key + '"]');
   await action("fit");
   assert.notEqual(await camera(), initialCamera);
   await shot("overview");
-  await action("back");
+  await p.click(".plane-home");
   assert.equal(await camera(), initialCamera);
+  await p.locator(".gateway").first().click();
   await p.fill("[type=search]", "Stefan Petrov");
   await p.click("#mapMatches .person");
   await p.waitForSelector(".map-sheet:not([hidden])");
@@ -179,7 +186,7 @@ try {
   await p.waitForSelector(".bio");
   await p.keyboard.press("Escape");
   await action("close");
-  await action("home");
+  await p.click(".plane-home");
   assert.equal(await camera(), initialCamera);
   await action("expandMap");
   await p.waitForSelector(".expanded-map");
@@ -192,13 +199,9 @@ try {
   await p.mouse.move(box.x + 95, box.y + 200, { steps: 5 });
   await p.mouse.up();
   assert.notEqual(await camera(), beforeDrag);
-  await action("back");
+  await p.click(".plane-home");
   assert.equal(await camera(), beforeDrag);
-  // The interactive flat tree is still the default. Each camera has its own history.
   assert.equal(await p.locator(".fc-switch .chosen").innerText(), "Tree");
-  await p.click('[data-action="orbit"]');
-  assert.equal(await p.locator(".pin").count(), 8);
-  await shot("3d");
   await p.locator(".gateway").first().click();
   await p.waitForSelector(".fold");
   assert.equal(await p.locator(".pin").count(), 24);
@@ -223,8 +226,9 @@ try {
   await p.waitForSelector(".bio");
   await p.keyboard.press("Escape");
   await p.click(".plane-home");
+  await p.click(".fc-switch [data-action=family]");
   await p.click(".fc-switch [data-action=atlas]");
-  assert.equal(await p.locator(".plane-toolbar").count(), 0);
+  assert.equal(await p.locator(".plane-toolbar").count(), 1);
   assert.equal(await camera(), beforeDrag);
   await p.click(".fc-switch [data-action=family]");
 

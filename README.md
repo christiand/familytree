@@ -61,15 +61,15 @@ Open it on your own device and save your passkey. After enrollment, sign in from
 
 **Tree** opens on the person selected when the owner issued your invitation. If there is no starting person, search for yourself or choose **Just browsing**. From any profile choose **Set as my starting person** to override the default. This choice is saved in this browser per invitation. It never changes access rights. A shared token on a shared browser shares that preference.
 
-Drag the tree to pan and pinch or use the zoom buttons to change scale. **Fit** shows all recorded people, including people with no recorded connections. The square corners open a full-screen view. Zoom out for dots or first names and zoom in for portraits, dates and relationship labels. Each person has a fixed position while browsing. Changes to records can alter the layout.
+Drag the tree to pan and pinch or use the zoom buttons to change scale. **Fit** shows everyone visible in the current family. The square corners open a full-screen view. Zoom out for dots or first names and zoom in for portraits, dates and relationship labels. Each person has a fixed position while browsing. Changes to records can alter the layout.
 
-Tap a person to highlight their immediate family. Double-tap for a closer view. Swipe the information panel up for their profile or down to dismiss it. **Show connection to me** traces a shortest path through recorded relationships, including partners. **Me** returns home and the back arrow restores the previous position and zoom. Search by name and tap a result to move to that person. Keyboard users can pan with the arrow keys and zoom with + and −.
+Tap a person to highlight their immediate family. Double-tap for a closer view. Swipe the information panel up for their profile or down to dismiss it. **Show connection to me** traces a shortest path through recorded relationships, including partners. Search by name and tap a result to move to that person. Keyboard users can pan with the arrow keys and zoom with + and −.
 
 **Family** shows the immediate family. Tap a relative to centre the tree on them. Each partner or co-parent appears in a separate group with their children. Swipe sideways to see siblings in birth order, with unknown years last. Only the selected person’s partners appear, with dashed outlines for former partners. Roles are relative to the highlighted person. Tap **View profile** for details, **Back** to retrace your steps, or **Return to me** to go home. **List** opens the original expandable branches. Use **People** to find someone, then **Centre tree here** on their profile.
 
-### Explore branches in 3D
+### Explore branches in Tree
 
-**Tree** opens by default. Choose **3D** to start with your immediate family. Drag to pan and pinch to zoom. A coloured ring and branch button indicate another family with more relatives. Zoom in for the birth surname or family name and the number of other people in that family. Tap the button to turn to that family around the connecting person. Reduced motion skips the turn.
+**Tree** opens by default with your immediate family. A coloured ring and branch button indicate another family with more relatives. Zoom in for the birth surname or family name and the number of other people in that family. Tap the button to turn to that family around the connecting person. Reduced motion skips the turn.
 
 **Back** restores the previous family and camera. **Home** returns to the starting household. Tap the family name for history and a directory searchable by family or founder. The main search finds people across families. On a wider family view, tap the chevron beside a parent to hide or show descendants. Branches begin expanded. The browser remembers these choices locally for each viewer and starting person.
 

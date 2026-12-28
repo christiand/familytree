@@ -1,5 +1,4 @@
 import { mountPlanes } from "./orbit.mjs";
-import { mountAtlas } from "./atlas.mjs";
 import demoFamily from "./demo.json";
 const demo = ["/demo", "/demo/"].includes(location.pathname);
 if (demo) document.title = "Family tree demo · Our Family";
@@ -226,7 +225,7 @@ async function api(path, data) {
 }
 function login() {
   disposeAtlas();
-  mapState = spatialState = null;
+  mapState = null;
   d = null;
   dialog.close();
   dialog.innerHTML = "";
@@ -501,7 +500,7 @@ let centre,
 const uniqueIds = (values) => [...new Set(values)].filter((id) => P(id));
 function startFamily() {
   disposeAtlas();
-  mapState = spatialState = null;
+  mapState = null;
   familyTrail = [];
   preference = "family.start." + (demo ? "demo" : d.preferenceKey);
   let saved;
@@ -532,7 +531,7 @@ function setStart(id) {
     centre = P(id)?.id || centre || defaultCentre();
     dialog.close();
     disposeAtlas();
-    mapState = spatialState = null;
+    mapState = null;
     results();
     return;
   }
@@ -875,12 +874,11 @@ function familyPage() {
   );
 }
 
-let atlas, mapState, spatialState;
-const isMap = () => view === "atlas" || view === "orbit";
+let atlas, mapState;
+const isMap = () => view === "atlas";
 function disposeAtlas() {
   if (atlas) {
-    if (atlas.spatial) spatialState = atlas.snapshot();
-    else mapState = atlas.snapshot();
+    mapState = atlas.snapshot();
     atlas.destroy();
     atlas = null;
   }
@@ -921,7 +919,7 @@ function results() {
     if (!P(centre)) centre = defaultCentre();
     $("#results").innerHTML =
       '<div id="atlasHost"></div><div id="mapMatches" hidden></div>';
-    atlas = (view === "orbit" ? mountPlanes : mountAtlas)($("#atlasHost"), {
+    atlas = mountPlanes($("#atlasHost"), {
       modal,
       dialog,
       preference,
@@ -939,8 +937,7 @@ function results() {
       years,
       icon: I,
       profile,
-      spatial: view === "orbit",
-      state: view === "orbit" ? spatialState : mapState,
+      state: mapState,
       choose: () => modal("Starting person", pickStart()),
       onSelect: (id) => (centre = id),
     });
@@ -1591,8 +1588,7 @@ function render() {
           v,
           I(n) + t,
           view === v ||
-            (v === "atlas" &&
-              (view === "tree" || view === "family" || view === "orbit"))
+            (v === "atlas" && (view === "tree" || view === "family"))
             ? "active"
             : "",
         ),
@@ -1623,7 +1619,6 @@ function render() {
         btn("atlas", "Tree", view === "atlas" ? "chosen" : "") +
         btn("family", "Family", view === "family" ? "chosen" : "") +
         btn("tree", "List", view === "tree" ? "chosen" : "") +
-        btn("orbit", "3D", view === "orbit" ? "chosen" : "") +
         "</div>" +
         (demo ? '<span class="demo-label">Demo</span>' : "") +
         "</div>"
@@ -2839,7 +2834,7 @@ document.onclick = (e) => {
           if (!starting) starting = "@browse";
           render();
           window.scrollTo(0, 0);
-          return;
+          return atlas?.focus(k);
         }
         if (isMap() && atlas) {
           dialog.close();
@@ -2859,7 +2854,6 @@ document.onclick = (e) => {
         return;
       case "setStart":
         return setStart(k);
-      case "orbit":
       case "atlas":
       case "family":
         view = a;

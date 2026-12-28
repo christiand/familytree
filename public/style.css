@@ -1859,7 +1859,7 @@ body:has(.expanded-map) {
   }
 }
 
-/* The fourth layout shares search, profiles and the camera controls with Tree. */
+/* Compact layout switcher on phones. */
 @media (max-width: 440px) {
   .fc-switch button {
     min-width: clamp(49px, 16vw, 70px);
