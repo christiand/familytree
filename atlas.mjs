@@ -780,21 +780,10 @@ export function mountAtlas(
   paint(camera);
   return {
     snapshot,
-    frameChildren(id, zoom) {
-      const parent = nodes.get(id);
-      const group = [parent, ...parent.down];
-      const xs = group.map((n) => n.x);
-      const span = Math.max(...xs) - Math.min(...xs) + 154;
-      const z = Math.min(
-        zoom,
-        Math.max(initial() * 0.8, w() / span),
-        height() / 530,
-      );
-      paint({
-        x: (Math.max(...xs) + Math.min(...xs)) / 2,
-        y: parent.y + 135,
-        z,
-      });
+    // Relayout can move the parent in world coordinates. Compensate once,
+    // before the next paint, keeping the same screen position and scale.
+    restoreView(camera, dx, dy) {
+      paint({ x: camera.x + dx, y: camera.y + dy, z: camera.z });
     },
     center(id) {
       cancelAnimationFrame(frame);

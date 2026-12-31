@@ -313,53 +313,67 @@ export function mountPlanes(host, opts) {
       localStorage.setItem(storageKey(), JSON.stringify([...folded]));
     } catch {}
   }
-  // Match portraits and controls by person, even when folding changes the
-  // order of the nodes. Animate the view and the local layout independently.
+  // Match people across layouts and hold the tapped portrait still.
   let elements;
-  function redrawBranch(id, opening = false) {
+  function redrawBranch(id) {
     const old = $(".world"),
-      before = elements;
-    const zoom = map.snapshot().camera.z;
-    const animate =
-      !matchMedia("(prefers-reduced-motion: reduce)").matches && !!old.animate;
-    const from = animate ? getComputedStyle(old).transform : null;
+      before = elements,
+      camera = map.snapshot().camera;
+    const parent = before.get("pin:" + id);
+    const x = (el) => parseFloat(el.style.left),
+      y = (el) => parseFloat(el.style.top);
     rememberBranches();
     draw(current === home ? anchor : id, null, false, folded);
-    if (opening) map.frameChildren(id, zoom);
-    if (!animate) return;
+    const next = elements.get("pin:" + id);
+    const dx = x(next) - x(parent),
+      dy = y(next) - y(parent);
+    map.restoreView(camera, dx, dy);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !old.animate)
+      return;
     const world = $(".world");
-    const timing = { duration: 230, easing: "cubic-bezier(.22,.72,.24,1)" };
     const animations = [];
-    const play = (el, frames, ms = timing.duration) =>
-      animations.push(el.animate(frames, { ...timing, duration: ms }));
-    play(world, [{ transform: from }, { transform: world.style.transform }]);
+    const play = (el, frames) =>
+      animations.push(
+        el.animate(frames, {
+          duration: 280,
+          easing: "cubic-bezier(.35,0,.2,1)",
+        }),
+      );
+    // Show the direction of the branch without flying across distant rows.
+    function tucked(el, root) {
+      const vx = x(root) - x(el),
+        vy = y(root) - y(el);
+      const amount = Math.min(0.38, 112 / (Math.hypot(vx, vy) || 1));
+      return {
+        opacity: 0,
+        translate: vx * amount + "px " + vy * amount + "px",
+      };
+    }
+    const shown = { opacity: 1, translate: "0px 0px" };
     for (const [key, el] of elements) {
       const prev = before.get(key);
-      if (prev) {
-        const x = parseFloat(prev.style.left) - parseFloat(el.style.left);
-        const y = parseFloat(prev.style.top) - parseFloat(el.style.top);
-        if (x || y)
-          play(el, [
-            { translate: x + "px " + y + "px" },
-            { translate: "0px 0px" },
-          ]);
-        prev.remove();
-      } else {
-        play(el, [
-          { opacity: 0, translate: "0px -12px" },
-          { opacity: 1, translate: "0px 0px" },
-        ]);
+      if (!prev) {
+        play(el, [tucked(el, next), shown]);
+        continue;
       }
+      const left = x(prev) + dx - x(el),
+        top = y(prev) + dy - y(el);
+      if (left || top)
+        play(el, [
+          { translate: left + "px " + top + "px" },
+          { translate: "0px 0px" },
+        ]);
+      prev.remove();
     }
-    // Retain only the departing relatives and old connectors for a short fade.
+    for (const [key, el] of before)
+      if (!elements.has(key)) play(el, [shown, tucked(el, parent)]);
     old.querySelector(".departing")?.remove();
     old.classList.add("departing");
     old.inert = true;
-    old.style.transform = "none";
+    old.style.transform = "translate(" + dx + "px," + dy + "px)";
     world.prepend(old);
     play(world.querySelector(":scope > svg"), [{ opacity: 0 }, { opacity: 1 }]);
-    play(old, [{ opacity: 1 }, { opacity: 0, translate: "0px -8px" }], 150);
-    animations.at(-1).onfinish = () => old.remove();
+    play(old.querySelector(":scope > svg"), [{ opacity: 1 }, { opacity: 0 }]);
     const port = world.parentElement;
     function finish() {
       old.remove();
@@ -367,10 +381,9 @@ export function mountPlanes(host, opts) {
       port.removeEventListener("pointerdown", finish, true);
       port.removeEventListener("wheel", finish, true);
     }
-    // Hand the camera straight back if someone starts panning or zooming.
     port.addEventListener("pointerdown", finish, true);
     port.addEventListener("wheel", finish, true);
-    animations[0].onfinish = finish;
+    animations.at(-1).onfinish = finish;
   }
   function decorate(nodes, world) {
     elements = new Map();
@@ -433,7 +446,7 @@ export function mountPlanes(host, opts) {
           () => {
             if (open) folded.delete(id);
             else folded.add(id);
-            redrawBranch(id, !open);
+            redrawBranch(id);
           },
         );
         toggle.setAttribute("aria-expanded", String(open));

@@ -169,7 +169,9 @@ try {
     await p.fill("[type=search]", name);
   };
   const childToggle = p.locator('.child-toggle[aria-label*="Petar"]');
+  const childPosition = await childToggle.boundingBox();
   await childToggle.click();
+  assert.deepEqual(await childToggle.boundingBox(), childPosition);
   assert.equal(await p.locator(".departing").count(), 0);
   assert.equal(await p.locator('.pin[aria-label^="Sofija"]').count(), 1);
   assert.equal(await p.locator('.pin[aria-label^="Irena"]').count(), 1);
@@ -249,18 +251,21 @@ try {
   assert.equal(await p.locator(".pin").count(), 8);
   await p.locator(".gateway").first().click();
   await p.emulateMedia({ reducedMotion: "no-preference" });
-  const animated = await p
-    .locator(".fold")
-    .first()
-    .evaluate((button) => {
-      button.click();
-      return (
-        document.querySelector(".world").getAnimations().length > 0 &&
-        document.querySelector(".departing")?.inert
-      );
-    });
-  assert(animated);
+  const fold = p.locator(".fold").first();
+  const position = await fold.boundingBox();
+  const motion = await fold.evaluate((button) => {
+    button.click();
+    const world = document.querySelector(".viewport > .world");
+    return {
+      camera: world.getAnimations().length,
+      exiting: !!world.querySelector(".departing .pin")?.getAnimations().length,
+      inert: world.querySelector(".departing")?.inert,
+    };
+  });
+  assert.deepEqual(motion, { camera: 0, exiting: true, inert: true });
   await p.waitForSelector(".departing", { state: "detached" });
+  const afterFold = await fold.boundingBox();
+  assert(Math.hypot(afterFold.x - position.x, afterFold.y - position.y) < 0.1);
   await p.emulateMedia({ reducedMotion: "reduce" });
   const collapsed = await p.locator(".pin").count();
   assert(collapsed < 24);
