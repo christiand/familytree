@@ -313,7 +313,67 @@ export function mountPlanes(host, opts) {
       localStorage.setItem(storageKey(), JSON.stringify([...folded]));
     } catch {}
   }
+  // Match portraits and controls by person, even when folding changes the
+  // order of the nodes. Animate the view and the local layout independently.
+  let elements;
+  function redrawBranch(id, opening = false) {
+    const old = $(".world"),
+      before = elements;
+    const zoom = map.snapshot().camera.z;
+    const animate =
+      !matchMedia("(prefers-reduced-motion: reduce)").matches && !!old.animate;
+    const from = animate ? getComputedStyle(old).transform : null;
+    rememberBranches();
+    draw(current === home ? anchor : id, null, false, folded);
+    if (opening) map.frameChildren(id, zoom);
+    if (!animate) return;
+    const world = $(".world");
+    const timing = { duration: 230, easing: "cubic-bezier(.22,.72,.24,1)" };
+    const animations = [];
+    const play = (el, frames, ms = timing.duration) =>
+      animations.push(el.animate(frames, { ...timing, duration: ms }));
+    play(world, [{ transform: from }, { transform: world.style.transform }]);
+    for (const [key, el] of elements) {
+      const prev = before.get(key);
+      if (prev) {
+        const x = parseFloat(prev.style.left) - parseFloat(el.style.left);
+        const y = parseFloat(prev.style.top) - parseFloat(el.style.top);
+        if (x || y)
+          play(el, [
+            { translate: x + "px " + y + "px" },
+            { translate: "0px 0px" },
+          ]);
+        prev.remove();
+      } else {
+        play(el, [
+          { opacity: 0, translate: "0px -12px" },
+          { opacity: 1, translate: "0px 0px" },
+        ]);
+      }
+    }
+    // Retain only the departing relatives and old connectors for a short fade.
+    old.querySelector(".departing")?.remove();
+    old.classList.add("departing");
+    old.inert = true;
+    old.style.transform = "none";
+    world.prepend(old);
+    play(world.querySelector(":scope > svg"), [{ opacity: 0 }, { opacity: 1 }]);
+    play(old, [{ opacity: 1 }, { opacity: 0, translate: "0px -8px" }], 150);
+    animations.at(-1).onfinish = () => old.remove();
+    const port = world.parentElement;
+    function finish() {
+      old.remove();
+      for (const animation of animations) animation.cancel();
+      port.removeEventListener("pointerdown", finish, true);
+      port.removeEventListener("wheel", finish, true);
+    }
+    // Hand the camera straight back if someone starts panning or zooming.
+    port.addEventListener("pointerdown", finish, true);
+    port.addEventListener("wheel", finish, true);
+    animations[0].onfinish = finish;
+  }
   function decorate(nodes, world) {
+    elements = new Map();
     const start = nodes.find((n) => n.p.id === anchor);
     for (const n of nodes) {
       const id = n.p.id,
@@ -322,6 +382,7 @@ export function mountPlanes(host, opts) {
           !children &&
           !(current === home && !home.members.has(id) && n.up.length) &&
           model.gateway(id, current);
+      elements.set("pin:" + id, n.el);
       function button(cls, title, html, fn) {
         const b = document.createElement("button");
         b.type = "button";
@@ -335,6 +396,7 @@ export function mountPlanes(host, opts) {
           e.stopPropagation();
           if (!busy) fn();
         };
+        elements.set(cls.split(" ")[0] + ":" + id, b);
         world.append(b);
         return b;
       }
@@ -371,10 +433,7 @@ export function mountPlanes(host, opts) {
           () => {
             if (open) folded.delete(id);
             else folded.add(id);
-            rememberBranches();
-            const zoom = map.snapshot().camera.z;
-            draw(anchor, null, false, folded);
-            if (!open) map.frameChildren(id, zoom);
+            redrawBranch(id, !open);
           },
         );
         toggle.setAttribute("aria-expanded", String(open));
@@ -391,8 +450,7 @@ export function mountPlanes(host, opts) {
         () => {
           if (closed) folded.delete(id);
           else folded.add(id);
-          rememberBranches();
-          draw(id, null, false, folded);
+          redrawBranch(id);
         },
       );
     }

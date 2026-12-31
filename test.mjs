@@ -170,6 +170,7 @@ try {
   };
   const childToggle = p.locator('.child-toggle[aria-label*="Petar"]');
   await childToggle.click();
+  assert.equal(await p.locator(".departing").count(), 0);
   assert.equal(await p.locator('.pin[aria-label^="Sofija"]').count(), 1);
   assert.equal(await p.locator('.pin[aria-label^="Irena"]').count(), 1);
   assert.equal(await p.locator('.pin[aria-label^="Martin"]').count(), 1);
@@ -247,7 +248,20 @@ try {
   await p.waitForSelector(".fold", { state: "detached" });
   assert.equal(await p.locator(".pin").count(), 8);
   await p.locator(".gateway").first().click();
-  await p.locator(".fold").first().click();
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  const animated = await p
+    .locator(".fold")
+    .first()
+    .evaluate((button) => {
+      button.click();
+      return (
+        document.querySelector(".world").getAnimations().length > 0 &&
+        document.querySelector(".departing")?.inert
+      );
+    });
+  assert(animated);
+  await p.waitForSelector(".departing", { state: "detached" });
+  await p.emulateMedia({ reducedMotion: "reduce" });
   const collapsed = await p.locator(".pin").count();
   assert(collapsed < 24);
   await p.click(".plane-home");
